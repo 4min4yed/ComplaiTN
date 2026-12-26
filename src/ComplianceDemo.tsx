@@ -589,7 +589,7 @@ export default function ComplianceDemo() {
     <div className={`ct-app ${theme === 'dark' ? 'ct-dark' : ''} ${sidebarCollapsed ? 'ct-sidebar-collapsed' : ''}`}>
       <aside className="ct-sidebar">
         <a className="ct-sidebar-brand" href="#" onClick={(event) => { event.preventDefault(); setPage('Overview') }}><Brand dark /></a>
-        <button className="ct-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed((current) => !current)} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}</button>
+        <button className="ct-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed((current) => !current)} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <ChevronRight size={14} strokeWidth={1.6} /> : <ChevronLeft size={14} strokeWidth={1.6} />}</button>
         <label className="ct-sidebar-search"><Search size={15} aria-hidden="true" /><input type="search" autoComplete="off" spellCheck={false} aria-label="Search menu" value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} placeholder="Search pages" />{menuSearch && <button type="button" onClick={() => setMenuSearch('')} aria-label="Clear menu search"><X size={13} /></button>}</label>
         {workspacePages.length > 0 && <div className="ct-side-section">WORKSPACE</div>}
         <nav className="ct-nav" aria-label="Workspace">

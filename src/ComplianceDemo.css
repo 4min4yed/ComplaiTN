@@ -4136,19 +4136,26 @@
 .ct-sidebar-toggle {
   position: absolute;
   z-index: 6;
-  top: 76px;
-  right: -14px;
+  top: 40px;
+  right: -11px;
   display: grid;
-  width: 29px;
-  height: 46px;
+  width: 23px;
+  height: 36px;
   place-items: center;
-  border: 1px solid #39332d;
-  border-radius: 0 8px 8px 0;
-  background: #201d1a;
-  color: #7fc66a;
-  box-shadow: 4px 4px 12px rgba(0, 0, 0, .28);
+  border: 1px solid #50473e;
+  border-radius: 0 6px 6px 0;
+  background: #302923;
+  color: #d3c4b5;
+  box-shadow: 2px 2px 7px rgba(0, 0, 0, .16);
   cursor: pointer;
-  font-size: 23px;
+  font-size: 16px;
+  padding: 0;
+  transition: background-color .16s ease, color .16s ease;
+}
+
+.ct-sidebar-toggle:hover {
+  background: #40372f;
+  color: #fff;
 }
 
 .ct-sidebar .ct-side-section {
@@ -4337,8 +4344,11 @@
 
 .ct-sidebar-collapsed .ct-brand-image {
   width: 158px;
+  flex: 0 0 158px;
   max-width: none;
+  clip-path: inset(0 116px 0 19px);
   object-position: left center;
+  transform: translateX(-11px);
 }
 
 .ct-sidebar-collapsed .ct-side-section,
@@ -4690,6 +4700,12 @@
     object-position: left center;
   }
 
+  .ct-sidebar-brand .ct-brand-image {
+    flex: 0 0 158px;
+    clip-path: inset(0 116px 0 19px);
+    transform: translateX(-11px);
+  }
+
   .ct-sidebar .ct-side-section,
   .ct-sidebar .ct-sidebar-search,
   .ct-sidebar .ct-nav-item > span,
@@ -4985,18 +5001,40 @@
 }
 
 .ct-stat-card {
-  min-height: 99px;
-  grid-template-columns: 31px 1fr;
-  column-gap: 9px;
-  padding: 12px;
+  min-height: 88px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  justify-items: center;
+  align-content: center;
+  row-gap: 3px;
+  padding: 10px;
 }
 
 .ct-stat-icon {
-  width: 29px;
-  height: 29px;
+  width: 25px;
+  height: 25px;
+  grid-row: auto;
   border: 1px solid currentColor;
   border-radius: 8px;
   background: transparent;
+}
+
+.ct-stat-label {
+  font-size: 9px;
+  text-align: center;
+}
+
+.ct-stat-value {
+  grid-column: 1;
+  align-self: center;
+  margin-top: 1px;
+  font-size: 20px;
+}
+
+.ct-stat-arrow {
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
 }
 
 .ct-record-icon,
@@ -5147,10 +5185,14 @@
 }
 
 .ct-app:not(.ct-dark) .ct-sidebar-toggle {
-  border-color: #765b45;
+  border-color: #8c6b52;
+  background: #8c6b52;
+  color: #fff;
+  box-shadow: 2px 2px 7px rgba(54, 35, 23, .14);
+}
+
+.ct-app:not(.ct-dark) .ct-sidebar-toggle:hover {
   background: #72533d;
-  color: #fff8f1;
-  box-shadow: 4px 4px 12px rgba(54, 35, 23, .2);
 }
 
 .ct-app:not(.ct-dark) .ct-sidebar .ct-side-section {
