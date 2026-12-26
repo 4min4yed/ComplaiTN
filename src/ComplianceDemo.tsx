@@ -32,6 +32,7 @@ interface WorkspaceRecord {
   fixedVersion?: string
   appliesToProduct?: string
   implementation?: 'Implemented' | 'Not implemented' | 'Not assessed'
+  requirements?: string[]
   attachment?: File
 }
 
@@ -44,8 +45,8 @@ interface Connector {
   description?: string
 }
 
-const organizationName = 'AYED corporation'
-const pages: Page[] = ['Overview', 'Departments', 'Vulnerabilities', 'Regulations', 'Controls', 'Sources', 'Reports', 'Settings']
+const organizationName = 'AYED Corporation'
+const pages: Page[] = ['Overview', 'Departments', 'Vulnerabilities', 'Regulations', 'Sources', 'Reports', 'Settings']
 const pageLabels: Record<Page, string> = { Overview: 'Overview', Departments: 'Organization context', Vulnerabilities: 'Vulnerabilities', Regulations: 'Regulations', Controls: 'Controls', Sources: 'Sources', Reports: 'Reports', Settings: 'Settings' }
 const demoInventory: Omit<AssetFinding, 'id' | 'result' | 'priority'>[] = [
   { name: 'Public web portal', product: 'Apache HTTP Server', version: '2.4.58', os: 'Ubuntu 22.04', exposure: 'Internet-facing', department: 'Digital Services' },
@@ -61,9 +62,14 @@ const demoCopy: Record<Exclude<ImportKind, 'Assets'>, { title: string; details: 
 }
 const connectorCatalog = [
   { name: 'Lansweeper', category: 'Asset detector', description: 'Discover and synchronize your asset inventory.' },
-  { name: 'ANCS', category: 'Security regulations', description: 'Connect cybersecurity requirements and publications, including structured vulnerability information.' },
-  { name: 'NIST NVD', category: 'Vulnerability advisories', description: 'Connect standardized CVE vulnerability data, severity scores, and affected product advisories.' },
-  { name: 'Presidency of the Government', category: 'Regulatory publications', description: 'Automatically import and track regulatory texts and official publications from the Presidency of the Government.' },
+  { name: 'ANCS', category: 'Vulnerability advisories', sourceUrl: 'https://www.ancs.tn/fr/vulnerabilites', description: 'Connect official Tunisian national cybersecurity vulnerability advisories.' },
+  { name: 'NIST NVD', category: 'Vulnerability advisories', sourceUrl: 'https://nvd.nist.gov/vuln/data-feeds', description: 'Connect standardized CVE vulnerability data, severity scores, and affected product advisories.' },
+  { name: 'Presidency of the Government', category: 'Regulatory publications', sourceUrl: 'https://pm.gov.tn/fr/cadre_juridique', description: 'Import official legal references and regulatory publications from the Presidency of the Government.' },
+]
+const defaultRegulationRequirements = [
+  'Maintain an accurate inventory of information systems and assets.',
+  'Apply access controls and review user permissions regularly.',
+  'Track security vulnerabilities and remediate affected systems.',
 ]
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -115,6 +121,7 @@ export default function ComplianceDemo() {
   const departments = [...new Set(assets.map((asset) => asset.department).filter(Boolean))]
   const [rules, setRules] = useState<WorkspaceRecord[]>([])
   const [advisories, setAdvisories] = useState<WorkspaceRecord[]>([])
+  const advisoriesRef = useRef<WorkspaceRecord[]>([])
   const [controls, setControls] = useState<WorkspaceRecord[]>([])
   const [connectors, setConnectors] = useState<Connector[]>([])
   const [importKind, setImportKind] = useState<ImportKind>('Advisory')
@@ -165,9 +172,12 @@ export default function ComplianceDemo() {
   const selectedAttachment = selectedRecord?.attachment
   const searchAliases: Partial<Record<Page, string>> = { Departments: 'assets inventory organization context', Vulnerabilities: 'advisories exposure findings', Regulations: 'compliance requirements', Controls: 'security control register', Sources: 'connectors imports', Reports: 'exports', Settings: 'risk provider configuration' }
   const matchesMenu = (item: Page) => `${pageLabels[item]} ${searchAliases[item] || ''}`.toLowerCase().includes(menuSearch.trim().toLowerCase())
-  const workspacePages = pages.slice(0, 5).filter(matchesMenu)
-  const configurationPages = pages.slice(5).filter(matchesMenu)
+  const workspacePages = pages.slice(0, 4).filter(matchesMenu)
+  const configurationPages = pages.slice(4).filter(matchesMenu)
   const pendingFindings = assets.filter((asset) => asset.result !== 'NOT_AFFECTED').length + advisories.length + controls.filter((control) => control.status !== 'COMPLIANT').length
+  const connectedImportSources = connectors.filter((connector) => importKind === 'Advisory'
+    ? connector.category === 'Vulnerability advisories'
+    : importKind === 'Regulation' && connector.name === 'Presidency of the Government')
 
   function clearTimers() {
     timerRefs.current.forEach((timer) => window.clearTimeout(timer))
@@ -192,6 +202,7 @@ export default function ComplianceDemo() {
     setAssets([])
     setRules([])
     setAdvisories([])
+    advisoriesRef.current = []
     setControls([])
     setConnectors([])
     setImportOpen(false)
@@ -335,10 +346,10 @@ export default function ComplianceDemo() {
     timerRefs.current.push(timer)
   }
 
-  function makeRecord(kind: ImportKind, title: string, source: string, suffix: number): WorkspaceRecord {
+  function makeRecord(kind: ImportKind, title: string, source: string, suffix: number, recordSourceUrl = sourceUrl): WorkspaceRecord {
     const typePrefix = kind === 'Advisory' ? 'ADV' : kind === 'Regulation' ? 'REG' : 'CTRL'
     const id = `${typePrefix}-${new Date().getFullYear()}-${String(suffix).padStart(3, '0')}`
-    const yaml = `record_id: ${id}\ntitle: "${title.replaceAll('"', '\\"')}"\nsource_authority: "${source.replaceAll('"', '\\"')}"\nversion: 1\nstatus: pending_review\nsource_url: "${sourceUrl || 'not_provided'}"\noriginal_content: |\n${(sourceText || title).split('\n').map((line) => `  ${line}`).join('\n')}\nnormalized_schema: ${kind.toLowerCase()}`
+    const yaml = `record_id: ${id}\ntitle: "${title.replaceAll('"', '\\"')}"\nsource_authority: "${source.replaceAll('"', '\\"')}"\nversion: 1\nstatus: pending_review\nsource_url: "${recordSourceUrl || 'not_provided'}"\noriginal_content: |\n${(sourceText || title).split('\n').map((line) => `  ${line}`).join('\n')}\nnormalized_schema: ${kind.toLowerCase()}`
     return { id, title, source, status: 'Pending review', yaml }
   }
 
@@ -351,9 +362,10 @@ export default function ComplianceDemo() {
 
   function appendRecord(kind: ImportKind, record: WorkspaceRecord) {
     if (kind === 'Advisory') {
-      const updatedAdvisories = [...advisories, record]
+      const updatedAdvisories = [...advisoriesRef.current, record]
+      advisoriesRef.current = updatedAdvisories
       setAdvisories(updatedAdvisories)
-      setAssets((current) => reassessAssets(current, updatedAdvisories))
+      setAssets((inventory) => reassessAssets(inventory, updatedAdvisories))
     }
     else if (kind === 'Regulation') setRules((current) => [...current, record])
     else if (kind === 'Control') setControls((current) => [...current, record])
@@ -395,6 +407,7 @@ export default function ComplianceDemo() {
     const record = {
       ...makeRecord(importKind, sourceName.trim() || demoCopy[importKind].title, sourceMode === 'connector' ? sourceConnector : sourceUrl || 'Manual import', suffix),
       details: sourceText.trim() || demoCopy[importKind].details,
+      requirements: importKind === 'Regulation' ? defaultRegulationRequirements : undefined,
       affectedProduct: importKind === 'Advisory' ? advisoryProduct.trim() || demoInventory[0].product : undefined,
       introducedVersion: importKind === 'Advisory' ? advisoryIntroduced.trim() || '2.4.0' : undefined,
       fixedVersion: importKind === 'Advisory' ? advisoryFixed.trim() || '2.4.60' : undefined,
@@ -405,7 +418,9 @@ export default function ComplianceDemo() {
       ? `${record.yaml}\naffected_product: "${record.affectedProduct}"\nintroduced_version: "${record.introducedVersion}"\nfixed_version: "${record.fixedVersion}"\ndetails: |\n${(record.details || '').split('\n').map((line) => `  ${line}`).join('\n')}`
       : importKind === 'Control'
         ? `${normalizedYaml || record.yaml}\napplies_to_product: "${record.appliesToProduct}"\nimplementation_status: "${controlImplementation}"`
-        : normalizedYaml || record.yaml
+        : importKind === 'Regulation'
+          ? `${normalizedYaml || record.yaml}\nrequirements:\n${defaultRegulationRequirements.map((requirement) => `  - "${requirement}"`).join('\n')}`
+          : normalizedYaml || record.yaml
     setImportOpen(false)
     runSequence(`Adding ${importKind.toLowerCase()}`, [() => appendRecord(importKind, { ...record, yaml: recordYaml })], () => notify(`${importKind} added to the workspace.`))
   }
@@ -434,6 +449,59 @@ export default function ComplianceDemo() {
   function importDemoAssets(source: string) {
     const imported = createDemoAssets(assets.length)
     runSequence(`Discovering assets from ${source}`, imported.map((asset) => () => setAssets((current) => reassessAssets([...current, asset], advisories))), () => notify(`${imported.length} assets added to inventory.`))
+  }
+
+  function createAdvisoryBatch(source: string, sourceUrl: string, startIndex: number, attachment?: File) {
+    const samples = [
+      { title: 'Apache HTTP Server security update', product: 'Apache HTTP Server', introduced: '2.4.0', fixed: '2.4.60', details: 'Upgrade Apache HTTP Server to 2.4.60 or later.' },
+      { title: 'PostgreSQL security update', product: 'PostgreSQL', introduced: '15.0', fixed: '15.6', details: 'Upgrade PostgreSQL 15 to version 15.6 or later.' },
+    ]
+    return samples.map((sample, index): WorkspaceRecord => {
+      const record = makeRecord('Advisory', sample.title, source, startIndex + index + 1, sourceUrl)
+      return {
+        ...record,
+        details: sample.details,
+        affectedProduct: sample.product,
+        introducedVersion: sample.introduced,
+        fixedVersion: sample.fixed,
+        attachment,
+        yaml: `${record.yaml}\naffected_product: "${sample.product}"\nintroduced_version: "${sample.introduced}"\nfixed_version: "${sample.fixed}"\ndetails: "${sample.details}"${attachment ? `\nattachment_file: "${attachment.name}"` : ''}`,
+      }
+    })
+  }
+
+  function createRegulationBatch(source: string, sourceUrl: string, startIndex: number, attachment?: File) {
+    const samples = [
+      { title: 'Information asset inventory and ownership', requirement: defaultRegulationRequirements[0] },
+      { title: 'Access governance and security review', requirement: defaultRegulationRequirements[1] },
+    ]
+    return samples.map((sample, index): WorkspaceRecord => {
+      const record = makeRecord('Regulation', sample.title, source, startIndex + index + 1, sourceUrl)
+      return {
+        ...record,
+        source,
+        details: sample.requirement,
+        requirements: [sample.requirement],
+        attachment,
+        yaml: `${record.yaml}\nrequirements:\n  - "${sample.requirement}"${attachment ? `\nattachment_file: "${attachment.name}"` : ''}`,
+      }
+    })
+  }
+
+  function importConnectedSource(selectedSource = sourceConnector) {
+    const connector = connectors.find((source) => source.name === selectedSource)
+    if (!connector) {
+      setSourceImportError('Choose a configured source before importing.')
+      return
+    }
+    setImportOpen(false)
+    if (importKind === 'Advisory') {
+      const records = createAdvisoryBatch(connector.name, connector.sourceUrl || '', advisories.length)
+      runSequence(`Importing advisories from ${connector.name}`, records.map((record) => () => appendRecord('Advisory', record)), () => notify('Two advisories imported and assessed against available assets.'))
+    } else if (importKind === 'Regulation' && connector.name === 'Presidency of the Government') {
+      const records = createRegulationBatch(connector.name, connector.sourceUrl || '', rules.length)
+      runSequence(`Importing regulations from ${connector.name}`, records.map((record) => () => appendRecord('Regulation', record)), () => notify('Two regulatory requirements imported and matched to workspace context.'))
+    }
   }
 
   async function importAssetCsv(file: File | undefined) {
@@ -477,10 +545,9 @@ export default function ComplianceDemo() {
 
   function importAdvisoryFile(file: File | undefined) {
     if (!file) return
-    const record = makeRecord('Advisory', demoCopy.Advisory.title, file.name, advisories.length + 1)
-    const advisory: WorkspaceRecord = { ...record, details: demoCopy.Advisory.details, affectedProduct: demoInventory[0].product, introducedVersion: '2.4.0', fixedVersion: '2.4.60', attachment: file, yaml: `${record.yaml}\naffected_product: "${demoInventory[0].product}"\nintroduced_version: "2.4.0"\nfixed_version: "2.4.60"\nattachment_file: "${file.name}"\nattachment_type: "${file.type || 'unknown'}"` }
+    const advisoriesToImport = createAdvisoryBatch(file.name, '', advisories.length, file)
     setImportOpen(false)
-    runSequence('Importing advisory', [() => appendRecord('Advisory', advisory)], () => notify('Advisory imported and assessed against available assets.'))
+    runSequence('Importing advisory file', advisoriesToImport.map((record) => () => appendRecord('Advisory', record)), () => notify('Two advisories imported and assessed against available assets.'))
   }
 
   function importControlDocument(file: File) {
@@ -490,23 +557,14 @@ export default function ComplianceDemo() {
     runSequence('Importing security controls', [() => appendRecord('Control', control)], () => notify('Security controls imported and ready to review.'))
   }
 
-  function importSourceDocument(file: File, kind: 'Regulation' | 'Control') {
-    const copy = demoCopy[kind]
-    const total = kind === 'Regulation' ? rules.length : controls.length
-    const baseRecord = makeRecord(kind, copy.title, file.name, total + 1)
-    const record: WorkspaceRecord = {
-      ...baseRecord,
-      details: copy.details,
-      appliesToProduct: kind === 'Control' ? demoInventory[0].product : undefined,
-      implementation: kind === 'Control' ? 'Not implemented' : undefined,
-      attachment: file,
-      yaml: `${baseRecord.yaml}\n${kind === 'Control' ? `applies_to_product: "${demoInventory[0].product}"\nimplementation_status: "Not implemented"\n` : ''}attachment_file: "${file.name}"\nattachment_type: "${file.type || 'unknown'}"`,
-    }
+  function importSourceDocument(file: File) {
+    const records = createRegulationBatch(file.name, '', rules.length, file)
     setImportOpen(false)
-    runSequence(`Importing ${kind.toLowerCase()}`, [() => appendRecord(kind, record)], () => notify(`${kind} imported successfully.`))
+    runSequence('Importing regulation file', records.map((record) => () => appendRecord('Regulation', record)), () => notify('Two regulatory requirements imported and matched to workspace context.'))
   }
 
   function exportReport(format: 'json' | 'csv') {
+    const regulationAssessments = buildRegulationAssessments(rules, controls, assets)
     const report = {
       generated_at: new Date().toISOString(),
       organization: organizationName,
@@ -518,6 +576,16 @@ export default function ComplianceDemo() {
       },
       assets,
       advisories,
+      regulations: rules,
+      controls,
+      regulation_assessments: regulationAssessments.map(({ regulation, requirement, matchedControls, matchedAssets, verdict }) => ({
+        regulation_id: regulation.id,
+        regulation_title: regulation.title,
+        requirement,
+        matched_controls: matchedControls.map((control) => control.title),
+        matched_assets: matchedAssets.map((asset) => asset.name),
+        verdict,
+      })),
       corrective_actions: assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED' || asset.result === 'INDETERMINATE').map((asset) => ({
         description: asset.result === 'AFFECTED_CONFIRMED' ? `Update ${asset.product} on ${asset.id}` : `Verify the inventory for ${asset.id}`,
         related_finding: asset.id,
@@ -527,9 +595,10 @@ export default function ComplianceDemo() {
       })),
     }
     const csvRows = [
-      ['record_type', 'organization', 'asset_id', 'asset_name', 'product', 'version', 'operating_system', 'department', 'exposure_result', 'priority', 'advisory_id', 'corrective_action', 'assigned_owner', 'status'],
-      ...assets.map((asset) => ['asset', organizationName, asset.id, asset.name, asset.product, asset.version, asset.os, asset.department, asset.result, asset.priority, advisories[0]?.id ?? '', '', '', '']),
-      ...report.corrective_actions.map((action) => ['remediation', organizationName, action.related_finding, '', '', '', '', '', '', action.priority, advisories[0]?.id ?? '', action.description, action.assigned_owner, action.status]),
+      ['record_type', 'organization', 'asset_id', 'asset_name', 'product', 'version', 'operating_system', 'department', 'exposure_result', 'priority', 'advisory_id', 'corrective_action', 'assigned_owner', 'status', 'regulation_id', 'requirement', 'matched_controls', 'matched_assets', 'verdict'],
+      ...assets.map((asset) => ['asset', organizationName, asset.id, asset.name, asset.product, asset.version, asset.os, asset.department, asset.result, asset.priority, advisories[0]?.id ?? '', '', '', '', '', '', '', '', '']),
+      ...report.corrective_actions.map((action) => ['remediation', organizationName, action.related_finding, '', '', '', '', '', '', action.priority, advisories[0]?.id ?? '', action.description, action.assigned_owner, action.status, '', '', '', '', '']),
+      ...regulationAssessments.map((assessment) => ['regulation_assessment', organizationName, '', '', '', '', '', '', '', '', '', '', '', '', assessment.regulation.id, assessment.requirement, assessment.matchedControls.map((control) => control.title).join('; '), assessment.matchedAssets.map((asset) => asset.name).join('; '), assessment.verdict]),
     ]
     const content = format === 'json' ? JSON.stringify(report, null, 2) : csvRows.map((row) => row.map(csvCell).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([content], { type: format === 'json' ? 'application/json' : 'text/csv' }))
@@ -551,7 +620,7 @@ export default function ComplianceDemo() {
       <Brand dark={theme === 'dark'} />
       <span className="ct-loading-spinner" aria-hidden="true" />
       <b>Establishing secure workspace…</b>
-      <small>AYED corporation · Tunisia</small>
+      <small>Tunisia · secure workspace</small>
     </div>
   }
 
@@ -567,9 +636,9 @@ export default function ComplianceDemo() {
           <div className="ct-story-content">
             <span className="ct-kicker">TUNISIA · DIGITAL TRUST</span>
             <h1>Clarity for a more<br /><em>secure Tunisia.</em></h1>
-            <p>One calm workspace for regulatory obligations, security controls, and vulnerability exposure.</p>
+            <p></p>
           </div>
-          <div className="ct-story-footer">Regulatory intelligence · Security controls · Vulnerability management</div>
+          <div className="ct-story-footer">One workspace for regulatory obligations, security controls, and vulnerability exposure.</div>
         </section>
         <section className="ct-login-form-wrap">
           <form className="ct-login-form" onSubmit={signIn}>
@@ -601,7 +670,6 @@ export default function ComplianceDemo() {
         </nav>
         {menuSearch && workspacePages.length + configurationPages.length === 0 && <p className="ct-nav-empty">No pages found</p>}
         <div className="ct-sidebar-bottom">
-          <div className="ct-mini-org"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><span><b>{organizationName}</b></span></div>
           <div className="ct-user-row"><span className="ct-avatar">{email.slice(0, 2).toUpperCase()}</span><span><b>{email}</b></span></div>
         </div>
       </aside>
@@ -616,12 +684,12 @@ export default function ComplianceDemo() {
         </header>
         <div className="ct-content">
           {page === 'Overview' && <Overview departments={departments} assets={assets} rules={rules} advisories={advisories} controls={controls} connectors={connectors} theme={theme} onNavigate={setPage} onAlert={(asset) => setSelectedAsset(asset)} />}
-          {page === 'Departments' && <OrganizationContextPage departments={departments} assets={assets} controls={controls} onAddAsset={() => setAddOptionsKind('Assets')} detector={assetDetector} onViewAsset={setSelectedAsset} lansweeper={lansweeper} setLansweeper={setLansweeper} saved={lansweeperSaved} onSaveLansweeper={() => { setLansweeperSaved(true); saveConnector('Lansweeper', 'Asset detector') }} onImportLansweeper={() => importDemoAssets('Lansweeper')} onImportControl={() => setAddOptionsKind('Control')} onViewControl={setSelectedRecord} contextTab={contextTab} setContextTab={setContextTab} filter={contextFilter} setFilter={setContextFilter} />}
+          {page === 'Departments' && <OrganizationContextPage departments={departments} assets={assets} controls={controls} onAddAsset={() => setAddOptionsKind('Assets')} saved={lansweeperSaved} onViewAsset={setSelectedAsset} onImportControl={() => setAddOptionsKind('Control')} onViewControl={setSelectedRecord} contextTab={contextTab} setContextTab={setContextTab} filter={contextFilter} setFilter={setContextFilter} />}
           {page === 'Vulnerabilities' && <VulnerabilitiesPage assets={filteredAssets} advisories={advisories} search={search} setSearch={setSearch} onImport={() => setAddOptionsKind('Advisory')} onViewRecord={setSelectedRecord} onViewAsset={setSelectedAsset} />}
-          {page === 'Regulations' && <RegulationsPage rules={rules} onImport={() => setAddOptionsKind('Regulation')} onViewRecord={setSelectedRecord} />}
+          {page === 'Regulations' && <RegulationsPage rules={rules} controls={controls} assets={assets} onImport={() => setAddOptionsKind('Regulation')} onViewRecord={setSelectedRecord} />}
           {page === 'Controls' && <ControlsPage assets={assets} controls={controls} onImport={() => setAddOptionsKind('Control')} onViewRecord={setSelectedRecord} />}
           {page === 'Sources' && <SourcesPage connectors={connectors} onConnect={saveConnector} />}
-          {page === 'Reports' && <ReportsPage assets={assets} advisories={advisories} reportGenerated={reportGenerated} onGenerate={() => runSequence('Preparing report', [() => setReportGenerated(true)], () => notify('Report is ready.'))} onExport={exportReport} />}
+          {page === 'Reports' && <ReportsPage assets={assets} advisories={advisories} rules={rules} controls={controls} reportGenerated={reportGenerated} onGenerate={() => runSequence('Preparing report', [() => setReportGenerated(true)], () => notify('Report is ready.'))} onExport={exportReport} />}
           {page === 'Settings' && <SettingsPage provider={provider} setProvider={setProvider} providerUrl={providerUrl} setProviderUrl={setProviderUrl} providerKey={providerKey} setProviderKey={setProviderKey} providerSchema={providerSchema} setProviderSchema={setProviderSchema} saved={providerSaved} onSave={saveProviderSettings} saving={savingSettings} riskFormula={riskFormula} setRiskFormula={setRiskFormula} riskScale={riskScale} setRiskScale={setRiskScale} />}
         </div>
       </main>
@@ -633,7 +701,7 @@ export default function ComplianceDemo() {
         } else if (file && importKind === 'Control') {
           importControlDocument(file)
         }
-        else if (file && importKind === 'Regulation') importSourceDocument(file, 'Regulation')
+        else if (file && importKind === 'Regulation') importSourceDocument(file)
         event.target.value = ''
       }} />
       {workflowState !== 'idle' && <div className={`ct-task-indicator ${workflowState}`} role="status" aria-live="polite">
@@ -642,12 +710,24 @@ export default function ComplianceDemo() {
       </div>}
       {toast && <div className="ct-toast" role="status">{toast}</div>}
       {addOptionsKind && <AddOptionsModal kind={addOptionsKind} onClose={() => setAddOptionsKind(null)} onChoose={chooseImportMethod} />}
+      {assetDetector === 'Lansweeper' && <div className="ct-modal-backdrop" onClick={() => setAssetDetector('')}><section className="ct-import-modal" role="dialog" aria-modal="true" aria-labelledby="ct-asset-yaml-title" onClick={(event) => event.stopPropagation()}>
+        <ModalHeading kicker="ASSET INVENTORY" title="Automatic detector" onClose={() => setAssetDetector('')} />
+        <p className="ct-modal-description">Connect Lansweeper to discover organization assets.</p>
+        <label className="ct-field-label">Client ID<input value={lansweeper.clientId} onChange={(event) => setLansweeper({ ...lansweeper, clientId: event.target.value })} placeholder="Enter client ID" /></label>
+        <label className="ct-field-label">Client Secret<input type="password" value={lansweeper.clientSecret} onChange={(event) => setLansweeper({ ...lansweeper, clientSecret: event.target.value })} placeholder="Enter client secret" /></label>
+        <label className="ct-field-label">Site ID<input value={lansweeper.siteId} onChange={(event) => setLansweeper({ ...lansweeper, siteId: event.target.value })} placeholder="Enter site ID" /></label>
+        <label className="ct-field-label">GraphQL endpoint<input value={lansweeper.endpoint} readOnly /></label>
+        <div className="ct-modal-foot"><span className="ct-privacy-note">Demo connection; credentials are not sent.</span><button className="ct-button ct-primary" disabled={!lansweeper.clientId || !lansweeper.clientSecret || !lansweeper.siteId} onClick={() => { setLansweeperSaved(true); saveConnector('Lansweeper', 'Asset detector'); setAssetDetector('') }}>{lansweeperSaved ? 'Update connection' : 'Connect Lansweeper'}</button>{lansweeperSaved && <button className="ct-button ct-secondary" onClick={() => { setAssetDetector(''); importDemoAssets('Lansweeper') }}><Activity size={14} />Import assets</button>}</div>
+      </section></div>}
       {selectedAsset && <div className="ct-modal-backdrop" onClick={() => setSelectedAsset(null)}><section className="ct-import-modal" role="dialog" aria-modal="true" aria-labelledby="ct-asset-yaml-title" onClick={(event) => event.stopPropagation()}><ModalHeading kicker="ASSET INVENTORY · YAML" title={selectedAsset.name || selectedAsset.id} onClose={() => setSelectedAsset(null)} /><pre className="ct-record-yaml">{assetYaml(selectedAsset)}</pre><div className="ct-modal-foot"><span className="ct-privacy-note">{selectedAsset.id} · {organizationName}</span><button className="ct-button ct-primary" onClick={() => setSelectedAsset(null)}>Done</button></div></section></div>}
       {selectedRecord && <div className="ct-modal-backdrop" onClick={() => setSelectedRecord(null)}><section className="ct-import-modal" role="dialog" aria-modal="true" aria-labelledby="ct-record-yaml-title" onClick={(event) => event.stopPropagation()}><ModalHeading kicker="STRUCTURED RECORD · VERSION 1" title={selectedRecord.title} onClose={() => setSelectedRecord(null)} /><pre className="ct-record-yaml">{selectedRecord.yaml}</pre><div className="ct-modal-foot"><span className="ct-privacy-note">{selectedRecord.id} · {selectedRecord.status}</span>{selectedAttachment && <button className="ct-button ct-quiet" onClick={() => downloadAttachment(selectedAttachment)}>Download original</button>}<button className="ct-button ct-primary" onClick={() => setSelectedRecord(null)}>Done</button></div></section></div>}
       {importOpen && <div className="ct-modal-backdrop" onClick={() => setImportOpen(false)}><section className="ct-import-modal" role="dialog" aria-modal="true" aria-labelledby="ct-import-title" onClick={(event) => event.stopPropagation()}>
         <div className="ct-modal-head"><div><span className="ct-kicker">SOURCE INGESTION</span><h2 id="ct-import-title">Import {importKind.toLowerCase()}</h2></div><button className="ct-modal-close" onClick={() => setImportOpen(false)} aria-label="Close"><X size={16} /></button></div>
-        {!normalizedYaml ? <form onSubmit={normalizeSource}>
-          {sourceMode === 'connector' && <label className="ct-field-label">Connected source<select value={sourceConnector} onChange={(event) => setSourceConnector(event.target.value)} required><option value="">Choose a source</option>{[...connectorCatalog, ...connectors.filter((connector) => !connectorCatalog.some((source) => source.name === connector.name))].filter((source) => importKind === 'Advisory' ? source.category === 'Vulnerability advisories' : source.category === 'Security regulations' || source.category === 'Regulatory publications').map((source) => <option key={source.name}>{source.name}</option>)}</select></label>}
+          {sourceMode === 'connector' ? <div className="ct-connected-import-form">
+            <label className="ct-field-label">Connected source<select value={sourceConnector} onChange={(event) => { setSourceConnector(event.target.value); if (event.target.value) importConnectedSource(event.target.value) }}><option value="">Choose a configured source</option>{connectedImportSources.map((source) => <option key={source.name} value={source.name}>{source.name}</option>)}</select></label>
+            {!connectedImportSources.length && <p className="ct-empty">Configure {importKind === 'Regulation' ? 'the Presidency of the Government' : 'ANCS or NIST NVD'} in Sources before importing.</p>}
+            <p className="ct-privacy-note">{importKind === 'Regulation' ? 'Selecting the Presidency imports two requirements and assesses workspace context.' : 'Selecting a source imports two advisories and assesses them against the asset inventory.'}</p>
+          </div> : !normalizedYaml ? <form onSubmit={normalizeSource}>
           <label className="ct-field-label">{importKind === 'Advisory' ? 'Advisory title' : 'Record title'}<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} placeholder={importKind === 'Advisory' ? 'Enter the advisory title' : 'Enter a title or source name'} /></label>
           {importKind === 'Advisory' && <><label className="ct-field-label">Affected product<input value={advisoryProduct} onChange={(event) => setAdvisoryProduct(event.target.value)} placeholder="Exact product name from asset inventory" /></label><div className="ct-advisory-version-fields"><label className="ct-field-label">Affected from version<input value={advisoryIntroduced} onChange={(event) => setAdvisoryIntroduced(event.target.value)} placeholder="e.g. 8.2.0" /></label><label className="ct-field-label">Fixed in version<input value={advisoryFixed} onChange={(event) => setAdvisoryFixed(event.target.value)} placeholder="e.g. 8.2.35" /></label></div></>}
           {sourceMode === 'manual' && <label className="ct-field-label">Source URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://source.example.tn/document" /></label>}
@@ -705,11 +785,11 @@ function Overview({ departments, assets, rules, advisories, controls, connectors
   const alertAssets = assessmentReady ? assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED' || asset.result === 'INDETERMINATE').slice(0, 3) : []
   const hasData = departments.length + assets.length + rules.length + advisories.length + controls.length > 0
   return <>
-    <PageHeading title="Security overview" description="Your compliance and exposure workspace." action={<span className="ct-organization-chip"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" />{organizationName}</span>} />
+    <PageHeading title="Security overview" description="Your compliance and exposure workspace." action={<span className="ct-organization-chip">{organizationName}</span>} />
     <div className="ct-stat-grid">
       <StatCard icon="Vulnerabilities" label="Confirmed exposure" value={String(affected).padStart(2, '0')} tone="terracotta" onClick={() => onNavigate('Vulnerabilities')} />
       <StatCard icon="Regulations" label="Regulations" value={String(rules.length).padStart(2, '0')} tone="cobalt" onClick={() => onNavigate('Regulations')} />
-      <StatCard icon="Controls" label="Controls" value={String(controls.length).padStart(2, '0')} tone="olive" onClick={() => onNavigate('Controls')} />
+      
       <StatCard icon="Departments" label="Assets monitored" value={String(assets.length).padStart(2, '0')} tone="sand" onClick={() => onNavigate('Departments')} />
     </div>
     <div className="ct-overview-grid">
@@ -730,7 +810,7 @@ function Overview({ departments, assets, rules, advisories, controls, connectors
     </div>
     <div className="ct-bottom-grid">
       <section className="ct-card ct-snapshot-card"><div className="ct-card-heading"><CardTitle title="Vulnerability snapshot" info={`Exposure across ${assets.length} inventoried assets`} /><button className="ct-text-button" onClick={() => onNavigate('Vulnerabilities')}>Assessment <span>→</span></button></div><div className="ct-snapshot-stats"><div><b className="red-text">{affected}</b><span>Confirmed</span></div><div><b className="blue-text">{needsReview}</b><span>Indeterminate</span></div><div><b className="olive-text">{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><span>Not affected</span></div></div><div className="ct-progress-line"><i style={{ width: `${assets.length ? ((assets.length - needsReview) / assets.length) * 100 : 0}%` }} /></div><InfoTooltip message="Unknown data requires verification and is not treated as unaffected." /></section>
-      <section className="ct-card ct-org-snapshot"><div className="ct-card-heading"><CardTitle title="Organization" info="Organization context and asset scope" /><button className="ct-text-button" onClick={() => onNavigate('Departments')}>Manage <span>→</span></button></div><div className="ct-org-profile"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><div><b>{organizationName}</b></div></div><div className="ct-org-details"><span>Departments</span><b>{departments.length}</b><span>Connected sources</span><b>{connectors.length}</b></div></section>
+      <section className="ct-card ct-org-snapshot"><div className="ct-card-heading"><CardTitle title="Organization" info="Organization context and asset scope" /><button className="ct-text-button" onClick={() => onNavigate('Departments')}>Manage <span>→</span></button></div><div className="ct-org-profile"><img className="ct-org-tunisia-logo" src="/assets/ayed-corporation.png" alt="AYED" /><div><b>{organizationName}</b></div></div><div className="ct-org-details"><span>Departments</span><b>{departments.length}</b><span>Connected sources</span><b>{connectors.length}</b></div></section>
     </div>
   </>
 }
@@ -739,11 +819,11 @@ function StatCard({ icon, label, value, tone, onClick }: { icon: string; label: 
   return <button className="ct-stat-card" onClick={onClick}><span className={`ct-stat-icon tone-${tone}`}><Icon name={icon} size={18} /></span><span className="ct-stat-label">{label}</span><b className="ct-stat-value">{value}</b><span className="ct-stat-arrow">↗</span></button>
 }
 
-function OrganizationContextPage({ departments, assets, controls, onAddAsset, detector, onViewAsset, lansweeper, setLansweeper, saved, onSaveLansweeper, onImportLansweeper, onImportControl, onViewControl, contextTab, setContextTab, filter, setFilter }: { departments: string[]; assets: AssetFinding[]; controls: WorkspaceRecord[]; onAddAsset: () => void; detector: string; onViewAsset: (asset: AssetFinding) => void; lansweeper: { clientId: string; clientSecret: string; siteId: string; endpoint: string }; setLansweeper: (value: { clientId: string; clientSecret: string; siteId: string; endpoint: string }) => void; saved: boolean; onSaveLansweeper: () => void; onImportLansweeper: () => void; onImportControl: () => void; onViewControl: (record: WorkspaceRecord) => void; contextTab: 'assets' | 'controls'; setContextTab: (tab: 'assets' | 'controls') => void; filter: string; setFilter: (value: string) => void }) {
+function OrganizationContextPage({ departments, assets, controls, onAddAsset, saved, onViewAsset, onImportControl, onViewControl, contextTab, setContextTab, filter, setFilter }: { departments: string[]; assets: AssetFinding[]; controls: WorkspaceRecord[]; onAddAsset: () => void; saved: boolean; onViewAsset: (asset: AssetFinding) => void; onImportControl: () => void; onViewControl: (record: WorkspaceRecord) => void; contextTab: 'assets' | 'controls'; setContextTab: (tab: 'assets' | 'controls') => void; filter: string; setFilter: (value: string) => void }) {
   const filteredAssets = assets.filter((asset) => `${asset.id} ${asset.name} ${asset.product} ${asset.version} ${asset.department}`.toLowerCase().includes(filter.toLowerCase()))
   const filteredControls = controls.filter((control) => `${control.title} ${control.details || ''} ${control.appliesToProduct || ''}`.toLowerCase().includes(filter.toLowerCase()))
   return <>
-    <PageHeading kicker="AYED CORPORATION" title="Organization context" description="Import the inventory and security controls that provide assessment context." action={<span className="ct-organization-chip"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" />{organizationName}</span>} />
+    <PageHeading kicker="ORGANIZATION CONTEXT" title="Organization context" description="Import the inventory and security controls that provide assessment context." action={<span className="ct-organization-chip">{organizationName}</span>} />
     <div className="ct-context-tabs" role="tablist" aria-label="Organization context">
       <button role="tab" aria-selected={contextTab === 'assets'} className={contextTab === 'assets' ? 'selected' : ''} onClick={() => { setContextTab('assets'); setFilter('') }}><Icon name="Departments" />Assets <span>{assets.length}</span></button>
       <button role="tab" aria-selected={contextTab === 'controls'} className={contextTab === 'controls' ? 'selected' : ''} onClick={() => { setContextTab('controls'); setFilter('') }}><Icon name="Controls" />Security controls <span>{controls.length}</span></button>
@@ -751,7 +831,6 @@ function OrganizationContextPage({ departments, assets, controls, onAddAsset, de
     {contextTab === 'assets' ? <>
       <section className="ct-card ct-context-import"><div className="ct-card-heading"><div><span className="ct-kicker">ASSET INVENTORY</span></div><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Lansweeper connected' : 'No detector connected'}</span></div>
         <div className="ct-detector-actions"><button className="ct-button ct-primary" onClick={onAddAsset}><Plus size={15} />Add assets</button></div>
-        {detector === 'Lansweeper' && <div className="ct-lansweeper-setup"><div className="ct-lansweeper-heading"><span><b>Automatic detector</b><small>Connect Lansweeper to discover organization assets.</small></span><button className="ct-text-button" onClick={onAddAsset}>Change method</button></div><div className="ct-lansweeper-fields"><label className="ct-field-label">Client ID<input value={lansweeper.clientId} onChange={(event) => setLansweeper({ ...lansweeper, clientId: event.target.value })} placeholder="Enter client ID" /></label><label className="ct-field-label">Client Secret<input type="password" value={lansweeper.clientSecret} onChange={(event) => setLansweeper({ ...lansweeper, clientSecret: event.target.value })} placeholder="Enter client secret" /></label><label className="ct-field-label">Site ID<input value={lansweeper.siteId} onChange={(event) => setLansweeper({ ...lansweeper, siteId: event.target.value })} placeholder="Enter site ID" /></label><label className="ct-field-label">GraphQL endpoint<input value={lansweeper.endpoint} readOnly /></label></div><div className="ct-detector-actions"><button className="ct-button ct-primary" disabled={!lansweeper.clientId || !lansweeper.clientSecret || !lansweeper.siteId} onClick={onSaveLansweeper}>{saved ? 'Update connection' : 'Connect Lansweeper'}</button>{saved && <button className="ct-button ct-secondary" onClick={onImportLansweeper}><Activity size={14} />Import assets</button>}</div></div>}
       </section>
       <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Asset list" info="Import assets to provide vulnerability-assessment context." /><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter assets…" aria-label="Filter assets" /></label></div><AssetTable assets={filteredAssets} onView={onViewAsset} /></section>
       {departments.length > 0 && <section className="ct-card ct-context-departments"><div className="ct-card-heading"><CardTitle title="Departments" info="Optional asset attribute values" /><span className="ct-soft-badge">{departments.length}</span></div><div className="ct-org-cards">{departments.map((department) => <div key={department} className="ct-department-card"><span className="ct-org-card-copy"><b>{department}</b><small>{assets.filter((asset) => asset.department === department).length} assets</small></span></div>)}</div></section>}
@@ -778,10 +857,11 @@ function AssetTable({ assets, onView }: { assets: AssetFinding[]; onView?: (asse
   return <div className="ct-table-scroll"><table className="ct-data-table"><thead><tr><th>ASSET</th><th>PRODUCT / VERSION</th><th>DEPARTMENT</th><th>EXPOSURE RESULT</th><th>PRIORITY</th>{onView && <th>YAML</th>}</tr></thead><tbody>{assets.map((asset) => <tr key={`${asset.id}-${asset.name}`}><td><b>{asset.name || asset.id}</b><small>{asset.id}</small></td><td><b>{asset.product}</b><small>{asset.version}</small></td><td>{asset.department || 'Unassigned'}<small>{asset.os} · {asset.exposure}</small></td><td><span className={`ct-result-pill ${resultClass(asset.result)}`}><i />{asset.result.replaceAll('_', ' ')}</span></td><td><span className={`ct-priority priority-${asset.priority.toLowerCase()}`}>{asset.priority}</span></td>{onView && <td><button className="ct-button ct-small ct-quiet" onClick={() => onView(asset)}>View YAML</button></td>}</tr>)}</tbody></table>{assets.length === 0 && <p className="ct-empty">No assets yet.</p>}</div>
 }
 
-function RegulationsPage({ rules, onImport, onViewRecord }: { rules: WorkspaceRecord[]; onImport: () => void; onViewRecord: (record: WorkspaceRecord) => void }) {
+function RegulationsPage({ rules, controls, assets, onImport, onViewRecord }: { rules: WorkspaceRecord[]; controls: WorkspaceRecord[]; assets: AssetFinding[]; onImport: () => void; onViewRecord: (record: WorkspaceRecord) => void }) {
   return <>
     <PageHeading kicker="REGULATORY INTELLIGENCE" title="Regulations" description="Review structured requirements, applicability conditions, and versions." action={<button className="ct-button ct-primary" onClick={onImport}><Plus size={15} />Add regulations</button>} />
-    <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Structured requirements" info="Applicability is evaluated from explicit conditions." /><span className="ct-soft-badge">YAML · VERSIONED</span></div>{rules.length ? <div className="ct-record-list">{rules.map((record) => <RecordRow key={record.id} record={record} icon="Regulations" onView={onViewRecord} />)}</div> : <EmptyState title="No regulations imported" description="Connect ANCS or a government source, or import a regulation document." action={onImport} actionLabel="Import regulation" />}</section>
+    <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Structured requirements" info="Applicability is evaluated from explicit conditions." /><span className="ct-soft-badge">YAML · VERSIONED</span></div>{rules.length ? <div className="ct-record-list">{rules.map((record) => <RecordRow key={record.id} record={record} icon="Regulations" onView={onViewRecord} />)}</div> : <EmptyState title="No regulations imported" description="Connect the Presidency of the Government or import a regulation document." action={onImport} actionLabel="Import regulation" />}</section>
+    {rules.length > 0 && <RegulationAssessmentList assessments={buildRegulationAssessments(rules, controls, assets)} />}
   </>
 }
 
@@ -797,13 +877,56 @@ function RecordRow({ record, icon, onView }: { record: WorkspaceRecord; icon: st
   return <div className="ct-record-row"><span className="ct-record-icon blue-record"><Icon name={icon} /></span><span className="ct-record-main"><b>{record.title}</b><small>{record.id} · {record.source}</small></span><span className="ct-status-pill status-pending">{record.status}</span><button className="ct-button ct-small ct-quiet" onClick={() => onView(record)}>View YAML</button></div>
 }
 
-function ControlAssessmentRow({ control, assets, onView }: { control: WorkspaceRecord; assets: AssetFinding[]; onView: () => void }) {
+function ControlAssessmentRow({ control, assets, onView }: { control: WorkspaceRecord; assets: AssetFinding[]; onView?: () => void }) {
   const matchingAssets = control.appliesToProduct
     ? assets.filter((asset) => asset.product.trim().toLowerCase() === control.appliesToProduct?.trim().toLowerCase())
     : []
   const relevance = !assets.length ? 'Waiting for assets' : !control.appliesToProduct ? 'Review relevance' : matchingAssets.length ? `Relevant · ${matchingAssets.length} assets` : 'Not relevant to inventory'
   const implementation = !matchingAssets.length ? (control.appliesToProduct ? 'Not addressed' : 'Not assessed') : control.implementation || 'Not assessed'
-  return <div className="ct-control-assessment-row"><span className="ct-control-assessment-icon"><Icon name="Controls" /></span><span className="ct-control-main"><b>{control.title}</b><small>{control.id} · {control.appliesToProduct ? `Applies to ${control.appliesToProduct}` : control.source}</small></span><span className={`ct-control-assessment-pill ${matchingAssets.length ? 'is-relevant' : ''}`}>{relevance}</span><span className={`ct-control-assessment-pill ${implementation === 'Implemented' ? 'is-implemented' : implementation === 'Not addressed' || implementation === 'Not implemented' ? 'is-open' : ''}`}>{implementation}</span><button className="ct-button ct-small ct-quiet" onClick={onView}>View details</button></div>
+  return <div className="ct-control-assessment-row"><span className="ct-control-assessment-icon"><Icon name="Controls" /></span><span className="ct-control-main"><b>{control.title}</b><small>{control.id} · {control.appliesToProduct ? `Applies to ${control.appliesToProduct}` : control.source}</small></span><span className={`ct-control-assessment-pill ${matchingAssets.length ? 'is-relevant' : ''}`}>{relevance}</span><span className={`ct-control-assessment-pill ${implementation === 'Implemented' ? 'is-implemented' : implementation === 'Not addressed' || implementation === 'Not implemented' ? 'is-open' : ''}`}>{implementation}</span>{onView && <button className="ct-button ct-small ct-quiet" onClick={onView}>View details</button>}</div>
+}
+
+interface RegulationAssessment {
+  regulation: WorkspaceRecord
+  requirement: string
+  matchedControls: WorkspaceRecord[]
+  matchedAssets: AssetFinding[]
+  verdict: 'COMPLIANT' | 'NON-COMPLIANT' | 'CONTROL GAP' | 'NOT ASSESSED'
+}
+
+function buildRegulationAssessments(rules: WorkspaceRecord[], controls: WorkspaceRecord[], assets: AssetFinding[]): RegulationAssessment[] {
+  return rules.flatMap((regulation) => (regulation.requirements?.length ? regulation.requirements : [regulation.details || regulation.title]).map((requirement) => {
+    const text = requirement.toLowerCase()
+    const keywords = text.includes('inventor') || text.includes('asset')
+      ? ['inventor', 'asset', 'configuration', 'ownership']
+      : text.includes('access') || text.includes('permission') || text.includes('account')
+        ? ['access', 'permission', 'account', 'identity', 'authentication', 'review']
+        : text.includes('vulnerab') || text.includes('remediat') || text.includes('patch')
+          ? ['vulnerab', 'remediat', 'patch', 'security update']
+          : text.split(/\W+/).filter((word) => word.length > 4)
+    const matchedControls = controls.filter((control) => {
+      const controlText = `${control.title} ${control.details || ''} ${control.appliesToProduct || ''}`.toLowerCase()
+      return keywords.some((keyword) => controlText.includes(keyword))
+    })
+    const matchedAssets = assets.filter((asset) => !matchedControls.length
+      || matchedControls.some((control) => !control.appliesToProduct || control.appliesToProduct.trim().toLowerCase() === asset.product.trim().toLowerCase()))
+    const verdict: RegulationAssessment['verdict'] = !assets.length || !matchedControls.length
+      ? !assets.length ? 'NOT ASSESSED' : 'CONTROL GAP'
+      : matchedControls.some((control) => control.implementation === 'Not implemented')
+        ? 'NON-COMPLIANT'
+        : matchedControls.every((control) => control.implementation === 'Implemented') ? 'COMPLIANT' : 'NOT ASSESSED'
+    return { regulation, requirement, matchedControls, matchedAssets, verdict }
+  }))
+}
+
+function RegulationAssessmentList({ assessments }: { assessments: RegulationAssessment[] }) {
+  return <section className="ct-card ct-regulation-assessments"><div className="ct-card-heading"><CardTitle title="Requirement matching" info="Each imported regulation part is matched to related controls and in-scope assets." /><span className="ct-soft-badge">{assessments.length} REQUIREMENTS</span></div>
+    <div className="ct-regulation-assessment-list">{assessments.map((assessment, index) => <article className="ct-regulation-assessment" key={`${assessment.regulation.id}-${index}`}>
+      <div className="ct-regulation-assessment-heading"><b>{assessment.requirement}</b><span className={`ct-verdict-pill verdict-${assessment.verdict.toLowerCase().replaceAll(' ', '-')}`}>{assessment.verdict}</span></div>
+      <small>{assessment.regulation.title} · {assessment.regulation.id}</small>
+      <div className="ct-regulation-match-columns"><div><span>Matched controls</span><b>{assessment.matchedControls.length ? assessment.matchedControls.map((control) => control.title).join(', ') : 'No related control found'}</b></div><div><span>Matched assets</span><b>{assessment.matchedAssets.length ? assessment.matchedAssets.map((asset) => asset.name).join(', ') : 'No assets in scope'}</b></div></div>
+    </article>)}</div>
+  </section>
 }
 
 function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onConnect: (name: string, category: string, sourceUrl?: string, frequency?: string, description?: string) => void }) {
@@ -824,7 +947,7 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
       <div className="ct-card-heading"><CardTitle title="Connect a source" info="Add a feed to simulate scheduled record updates." /><button type="button" className="ct-modal-close" onClick={() => setAddingSource(false)} aria-label="Close"><X size={15} /></button></div>
       <div className="ct-source-adder-fields">
         <label className="ct-field-label">Source name<input value={newSourceName} onChange={(event) => setNewSourceName(event.target.value)} placeholder="e.g. National CERT feed" required /></label>
-        <label className="ct-field-label">Source type<select value={newSourceCategory} onChange={(event) => setNewSourceCategory(event.target.value)}><option>Vulnerability advisories</option><option>Security regulations</option><option>Regulatory publications</option></select></label>
+        <label className="ct-field-label">Source type<select value={newSourceCategory} onChange={(event) => setNewSourceCategory(event.target.value)}><option>Vulnerability advisories</option><option>Regulatory publications</option></select></label>
         <label className="ct-field-label">Source link<input type="url" value={newSourceUrl} onChange={(event) => setNewSourceUrl(event.target.value)} placeholder="https://www.ancs.tn/fr/vulnerabilites" required /></label>
         <label className="ct-field-label">Check frequency<select value={newSourceFrequency} onChange={(event) => setNewSourceFrequency(event.target.value)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
         <label className="ct-field-label ct-source-adder-description">Description<input value={newSourceDescription} onChange={(event) => setNewSourceDescription(event.target.value)} placeholder="What records does this source provide?" required /></label>
@@ -833,28 +956,37 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
     </form>}
     <div className="ct-source-grid">{sources.map((source) => {
       const saved = connectors.find((connector) => connector.name === source.name)
-      const connecting = configuring === source.name
-      const logo = source.name === 'ANCS' ? '/assets/ancs.png' : source.name === 'Presidency of the Government' ? '/assets/presidency-coat-of-arms.webp' : source.name === 'NIST NVD' ? '/assets/nist-logo.webp' : ''
-      return <section className="ct-card ct-source-card" key={source.name}>{logo && <div className="ct-source-logo-slot"><div className={`ct-record-icon${source.name === 'Presidency of the Government' ? ' ct-presidency-logo' : ''}`}><img className="ct-source-logo" src={logo} alt="" /></div></div>}<div className="ct-source-heading"><div className="ct-card-title-row"><h2>{source.name}</h2>{source.description && <InfoTooltip message={source.description} />}</div><span className="ct-source-type">{source.category}</span></div>
-        <div className="ct-source-card-bottom"><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Configured' : 'Not configured'}</span><button className={`ct-button ct-small ${saved ? 'ct-quiet' : 'ct-secondary'}`} onClick={() => { setConfiguring(connecting ? '' : source.name); setSourceUrl(saved?.sourceUrl || ''); setFrequency(saved?.frequency || 'daily') }}>{saved ? 'Edit settings' : 'Configure source'}</button></div>
+      const logo = source.name === 'ANCS' ? '/assets/ancs.png' : source.name === 'NIST NVD' ? '/assets/nist-logo.webp' : ''
+      return <section className="ct-card ct-source-card" key={source.name}>{logo && <div className="ct-source-logo-slot"><div className="ct-record-icon"><img className="ct-source-logo" src={logo} alt="" /></div></div>}<div className="ct-source-heading"><div className="ct-card-title-row"><h2>{source.name}</h2>{source.description && <InfoTooltip message={source.description} />}</div><span className="ct-source-type">{source.category}</span></div>
+        <div className="ct-source-card-bottom"><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Configured' : 'Not configured'}</span><button className={`ct-button ct-small ct-configure-source-button ${saved ? 'ct-quiet' : 'ct-secondary'}`} onClick={() => { setConfiguring(source.name); setSourceUrl(saved?.sourceUrl || source.sourceUrl || ''); setFrequency(saved?.frequency || 'daily') }}>{saved ? 'Edit settings' : 'Configure source'}</button></div>
         {saved && <div className="ct-source-schedule"><b>{saved.frequency || 'daily'} update checks</b><small>{saved.sourceUrl || 'No source URL saved'}</small></div>}
-        {connecting && <form className="ct-source-config" onSubmit={(event) => { event.preventDefault(); onConnect(source.name, source.category, sourceUrl.trim(), frequency); setConfiguring('') }}>
-          {source.category === 'Vulnerability advisories' && <div className="ct-auto-sync-copy"><b>Automatic advisory updates</b><span>Set a source link and check frequency. New or updated records will be simulated from the connected feed.</span></div>}
-          <label className="ct-field-label">Source link<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://www.ancs.tn/fr/vulnerabilites" required /></label>
-          <label className="ct-field-label">Check frequency<select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
-          <p>Saving simulates a successful connection and scheduled update checks.</p>
-          <button className="ct-button ct-primary" type="submit">Save and check health</button>
-        </form>}
       </section>
     })}</div>
+    {configuring && <div className="ct-modal-backdrop" onClick={() => setConfiguring('')}><form className="ct-import-modal ct-source-config-modal" role="dialog" aria-modal="true" aria-labelledby="ct-record-yaml-title" onSubmit={(event) => { event.preventDefault(); const source = sources.find((item) => item.name === configuring); if (!source) return; onConnect(source.name, source.category, sourceUrl.trim(), frequency, source.description); setConfiguring('') }} onClick={(event) => event.stopPropagation()}>
+      <ModalHeading kicker="DATA CONNECTIONS" title={configuring} onClose={() => setConfiguring('')} />
+      {sources.find((source) => source.name === configuring)?.category === 'Vulnerability advisories' && <div className="ct-auto-sync-copy"><b>Automatic advisory updates</b><span>Set a source link and check frequency. New or updated records will be simulated from the connected feed.</span></div>}
+      <label className="ct-field-label">Source link<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} required /></label>
+      <label className="ct-field-label">Check frequency<select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
+      <p className="ct-source-config-note">Saving simulates a successful connection and scheduled update checks.</p>
+      <div className="ct-modal-foot"><span className="ct-privacy-note">The selected source is configured independently.</span><button className="ct-button ct-primary" type="submit">Save and check health</button></div>
+    </form></div>}
   </>
 }
 
-function ReportsPage({ assets, advisories, reportGenerated, onGenerate, onExport }: { assets: AssetFinding[]; advisories: WorkspaceRecord[]; reportGenerated: boolean; onGenerate: () => void; onExport: (format: 'json' | 'csv') => void }) {
-  const hasData = assets.length + advisories.length > 0
+function ReportsPage({ assets, advisories, rules, controls, reportGenerated, onGenerate, onExport }: { assets: AssetFinding[]; advisories: WorkspaceRecord[]; rules: WorkspaceRecord[]; controls: WorkspaceRecord[]; reportGenerated: boolean; onGenerate: () => void; onExport: (format: 'json' | 'csv') => void }) {
+  const hasData = assets.length + advisories.length + rules.length + controls.length > 0
   return <>
     <PageHeading kicker="ASSESSMENT OUTPUT" title="Reports" description="Generate a printable summary of exposure, missing information, and corrective actions." action={<div className="ct-action-group"><button className="ct-button ct-quiet" disabled={!reportGenerated} onClick={() => onExport('csv')}>Export CSV</button><button className="ct-button ct-quiet" disabled={!reportGenerated} onClick={() => onExport('json')}>Export JSON</button><button className="ct-button ct-primary" disabled={!hasData} onClick={onGenerate}>Generate report</button></div>} />
-    {reportGenerated && hasData ? <section className="ct-card ct-report-card"><div className="ct-report-head"><div><span className="ct-report-demo">EXPOSURE REPORT</span><h2>{organizationName} · Exposure assessment</h2><p>Generated {new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date())}</p></div><span className="ct-report-seal">TN</span></div><div className="ct-report-meta"><div><small>ADVISORIES</small><b>{advisories.length}</b></div><div><small>ASSETS</small><b>{assets.length}</b></div><div><small>CRITICAL FINDINGS</small><b className="red-text">{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED').length}</b></div></div><div className="ct-report-counts"><div><b className="red-text">{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED').length}</b><span>Affected confirmed</span></div><div><b className="orange-text">{assets.filter((asset) => asset.result === 'POTENTIALLY_AFFECTED').length}</b><span>Potential</span></div><div><b className="olive-text">{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><span>Unaffected</span></div><div><b className="blue-text">{assets.filter((asset) => asset.result === 'INDETERMINATE').length}</b><span>Indeterminate</span></div></div><div className="ct-report-section"><h3>Product and version comparison</h3><AssetTable assets={assets} /></div><div className="ct-report-section"><h3>Corrective actions</h3>{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED' || asset.result === 'INDETERMINATE').map((asset) => <p key={asset.id}><span className="ct-action-number">{asset.id}</span>{asset.result === 'AFFECTED_CONFIRMED' ? `Update ${asset.product} on ${asset.name}` : `Verify inventory information for ${asset.name}`}<b>{asset.priority} · IT Operations</b></p>)}</div><div className="ct-report-foot"><span>{organizationName} · {advisories.length} advisory records</span><button className="ct-button ct-small ct-primary" onClick={() => window.print()}>Print / Save PDF</button></div></section> : <section className="ct-card ct-table-card"><EmptyState title="No report data available" description="Import assets and advisories, then generate an exposure report." action={hasData ? onGenerate : undefined} actionLabel="Generate report" /></section>}
+    {reportGenerated && hasData ? <section className="ct-card ct-report-card">
+      <div className="ct-report-head"><div><span className="ct-report-demo">WORKSPACE ASSESSMENT</span><h2>{organizationName} · Compliance and exposure</h2><p>Generated {new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date())}</p></div><span className="ct-report-seal">TN</span></div>
+      <div className="ct-report-meta"><div><small>ADVISORIES</small><b>{advisories.length}</b></div><div><small>REGULATIONS</small><b>{rules.length}</b></div><div><small>CONTROLS</small><b>{controls.length}</b></div><div><small>ASSETS</small><b>{assets.length}</b></div></div>
+      <div className="ct-report-counts"><div><b className="red-text">{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED').length}</b><span>Affected confirmed</span></div><div><b className="orange-text">{assets.filter((asset) => asset.result === 'POTENTIALLY_AFFECTED').length}</b><span>Potential</span></div><div><b className="olive-text">{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><span>Unaffected</span></div><div><b className="blue-text">{assets.filter((asset) => asset.result === 'INDETERMINATE').length}</b><span>Indeterminate</span></div></div>
+      {assets.length > 0 && <div className="ct-report-section"><h3>Product and version comparison</h3><AssetTable assets={assets} /></div>}
+      {rules.length > 0 && <div className="ct-report-section"><h3>Regulatory requirement matching</h3><RegulationAssessmentList assessments={buildRegulationAssessments(rules, controls, assets)} /></div>}
+      {controls.length > 0 && <div className="ct-report-section"><h3>Control and asset matching</h3><div className="ct-control-register">{controls.map((control) => <ControlAssessmentRow key={control.id} control={control} assets={assets} />)}</div></div>}
+      {assets.length > 0 && <div className="ct-report-section"><h3>Corrective actions</h3>{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED' || asset.result === 'INDETERMINATE').map((asset) => <p key={asset.id}><span className="ct-action-number">{asset.id}</span>{asset.result === 'AFFECTED_CONFIRMED' ? `Update ${asset.product} on ${asset.name}` : `Verify inventory information for ${asset.name}`}<b>{asset.priority} · IT Operations</b></p>)}</div>}
+      <div className="ct-report-foot"><span>{organizationName} · {advisories.length} advisories · {rules.length} regulations · {controls.length} controls</span><button className="ct-button ct-small ct-primary" onClick={() => window.print()}>Print / Save PDF</button></div>
+    </section> : <section className="ct-card ct-table-card"><EmptyState title="No report data available" description="Import assets, advisories, regulations, or controls, then generate an assessment report." action={hasData ? onGenerate : undefined} actionLabel="Generate report" /></section>}
   </>
 }
 
@@ -881,7 +1013,6 @@ function SettingsPage({ provider, setProvider, providerUrl, setProviderUrl, prov
           <label className="ct-field-label">Base URL<input type="url" value={providerUrl} onChange={(event) => setProviderUrl(event.target.value)} placeholder="https://your-model-endpoint.example" /></label>
           <label className="ct-field-label">API key<input type="password" value={providerKey} onChange={(event) => setProviderKey(event.target.value)} placeholder="Enter provider API key" /></label>
           <label className="ct-field-label">Normalization schema<select value={providerSchema} onChange={(event) => setProviderSchema(event.target.value)}><option>Regulatory rule YAML</option><option>Security advisory YAML</option><option>Evidence record JSON</option></select></label>
-          <div className="ct-ai-disclaimer">This demo simulates provider setup and a successful health check.</div>
           <button className="ct-button ct-primary" onClick={onSave} disabled={saving}>{saving ? 'Checking provider…' : saved ? 'Provider settings saved ✓' : 'Save provider settings'}</button>
         </div>}
       </section>
