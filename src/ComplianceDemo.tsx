@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, ArrowRight, Building2, Cable, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Globe, LayoutDashboard, LogOut, Moon, Plus, Search, Settings as SettingsIcon, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Upload, X, Zap, type LucideIcon } from 'lucide-react'
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Activity, ArrowRight, Building2, Cable, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Globe, Info, LayoutDashboard, LogOut, Moon, Plus, Search, Settings as SettingsIcon, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Upload, X, Zap, type LucideIcon } from 'lucide-react'
 import './ComplianceDemo.css'
 
 type Page = 'Overview' | 'Departments' | 'Vulnerabilities' | 'Regulations' | 'Controls' | 'Sources' | 'Reports' | 'Settings'
@@ -62,7 +62,7 @@ const demoCopy: Record<Exclude<ImportKind, 'Assets'>, { title: string; details: 
 const connectorCatalog = [
   { name: 'Lansweeper', category: 'Asset detector', description: 'Discover and synchronize your asset inventory.' },
   { name: 'ANCS', category: 'Security regulations', description: 'Connect cybersecurity requirements and publications, including structured vulnerability information.' },
-  { name: 'NIST NVD', category: 'Vulnerability advisories', description: '' },
+  { name: 'NIST NVD', category: 'Vulnerability advisories', description: 'Connect standardized CVE vulnerability data, severity scores, and affected product advisories.' },
   { name: 'Presidency of the Government', category: 'Regulatory publications', description: 'Automatically import and track regulatory texts and official publications from the Presidency of the Government.' },
 ]
 
@@ -83,6 +83,20 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 
 function Brand({ dark = false }: { dark?: boolean }) {
   return <img className="ct-brand-image" src={dark ? '/assets/complai-tn-logo-dark.png' : '/assets/complai-tn-logo.png'} alt="Complai TN" />
+}
+
+function InfoTooltip({ message }: { message: string }) {
+  const tooltipId = useId()
+  return <span className="ct-info-tooltip">
+    <button className="ct-info-trigger" type="button" aria-label="More information" aria-describedby={tooltipId}>
+      <Info size={15} aria-hidden="true" />
+    </button>
+    <span className="ct-info-tooltip-content" id={tooltipId} role="tooltip">{message}</span>
+  </span>
+}
+
+function CardTitle({ title, info }: { title: string; info: string }) {
+  return <div className="ct-card-title-row"><h2>{title}</h2><InfoTooltip message={info} /></div>
 }
 
 export default function ComplianceDemo() {
@@ -561,7 +575,6 @@ export default function ComplianceDemo() {
           <form className="ct-login-form" onSubmit={signIn}>
             <span className="ct-kicker">WELCOME</span>
             <h2>Sign in to your workspace</h2>
-            <p>Continue to {organizationName}'s security workspace.</p>
             <label>Email address<input type="email" placeholder="you@example.tn" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
             <label>Password<input type="password" placeholder="Enter your password" required /></label>
             <button className="ct-button ct-primary ct-login-submit" type="submit">Sign in <ArrowRight size={16} aria-hidden="true" /></button>
@@ -588,13 +601,13 @@ export default function ComplianceDemo() {
         </nav>
         {menuSearch && workspacePages.length + configurationPages.length === 0 && <p className="ct-nav-empty">No pages found</p>}
         <div className="ct-sidebar-bottom">
-          <div className="ct-mini-org"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><span><b>{organizationName}</b><small>{departments.length} departments</small></span></div>
-          <div className="ct-user-row"><span className="ct-avatar">{email.slice(0, 2).toUpperCase()}</span><span><b>{email}</b><small>Workspace member</small></span></div>
+          <div className="ct-mini-org"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><span><b>{organizationName}</b></span></div>
+          <div className="ct-user-row"><span className="ct-avatar">{email.slice(0, 2).toUpperCase()}</span><span><b>{email}</b></span></div>
         </div>
       </aside>
       <main className="ct-main">
         <header className="ct-topbar">
-          <div className="ct-breadcrumb"><span>{organizationName}</span><i>/</i><b>{pageLabels[page]}</b><small>Your compliance and exposure workspace · Africa/Tunis</small></div>
+          <div className="ct-breadcrumb"><span>{organizationName}</span><i>/</i><b>{pageLabels[page]}</b></div>
           <div className="ct-top-actions">
             <button className="ct-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
             <div className="ct-language-switch" aria-label="Language">FR <i /> AR <i /> EN</div>
@@ -682,7 +695,7 @@ function AddOptionsModal({ kind, onClose, onChoose }: { kind: ImportKind; onClos
 }
 
 function PageHeading({ kicker, title, description, action }: { kicker?: string; title: string; description: string; action?: ReactNode }) {
-  return <div className={`ct-page-heading${kicker ? '' : ' ct-page-heading-no-kicker'}`}><div>{kicker && <span className="ct-kicker">{kicker}</span>}<h1>{title}</h1><p>{description}</p></div>{action}</div>
+  return <div className={`ct-page-heading${kicker ? '' : ' ct-page-heading-no-kicker'}`}><div>{kicker && <span className="ct-kicker">{kicker}</span>}<div className="ct-page-title-row"><h1>{title}</h1><InfoTooltip message={description} /></div></div>{action}</div>
 }
 
 function Overview({ departments, assets, rules, advisories, controls, connectors, theme, onNavigate, onAlert }: { departments: string[]; assets: AssetFinding[]; rules: WorkspaceRecord[]; advisories: WorkspaceRecord[]; controls: WorkspaceRecord[]; connectors: Connector[]; theme: Theme; onNavigate: (page: Page) => void; onAlert: (asset: AssetFinding) => void }) {
@@ -694,36 +707,36 @@ function Overview({ departments, assets, rules, advisories, controls, connectors
   return <>
     <PageHeading title="Security overview" description="Your compliance and exposure workspace." action={<span className="ct-organization-chip"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" />{organizationName}</span>} />
     <div className="ct-stat-grid">
-      <StatCard icon="Vulnerabilities" label="Confirmed exposure" value={String(affected).padStart(2, '0')} sub="Based on imported advisories" tone="terracotta" onClick={() => onNavigate('Vulnerabilities')} />
-      <StatCard icon="Regulations" label="Regulations" value={String(rules.length).padStart(2, '0')} sub="Imported requirements" tone="cobalt" onClick={() => onNavigate('Regulations')} />
-      <StatCard icon="Controls" label="Controls" value={String(controls.length).padStart(2, '0')} sub="Imported or assessed" tone="olive" onClick={() => onNavigate('Controls')} />
-      <StatCard icon="Departments" label="Assets monitored" value={String(assets.length).padStart(2, '0')} sub={`${needsReview} need verification`} tone="sand" onClick={() => onNavigate('Departments')} />
+      <StatCard icon="Vulnerabilities" label="Confirmed exposure" value={String(affected).padStart(2, '0')} tone="terracotta" onClick={() => onNavigate('Vulnerabilities')} />
+      <StatCard icon="Regulations" label="Regulations" value={String(rules.length).padStart(2, '0')} tone="cobalt" onClick={() => onNavigate('Regulations')} />
+      <StatCard icon="Controls" label="Controls" value={String(controls.length).padStart(2, '0')} tone="olive" onClick={() => onNavigate('Controls')} />
+      <StatCard icon="Departments" label="Assets monitored" value={String(assets.length).padStart(2, '0')} tone="sand" onClick={() => onNavigate('Departments')} />
     </div>
     <div className="ct-overview-grid">
       <section className="ct-card ct-orbit-card">
-        <div className="ct-card-heading"><div><h2>Security at a glance</h2><p>{hasData ? 'Signals from your workspace' : 'Your workspace is ready for its first import.'}</p></div><span className="ct-live-pill"><i /> WORKSPACE</span></div>
+        <div className="ct-card-heading"><CardTitle title="Security at a glance" info={hasData ? 'Signals from your workspace' : 'Your workspace is ready for its first import.'} /><span className="ct-live-pill"><i /> WORKSPACE</span></div>
         <div className="ct-orbit-stage">
           <div className="ct-orbit orbit-one" /><div className="ct-orbit orbit-two" /><div className="ct-orbit orbit-three" />
-          <button className="ct-orbit-center" onClick={() => onNavigate('Overview')} aria-label="Complai TN security overview"><img className="ct-orbit-brand" src={theme === 'dark' ? '/assets/complai-tn-logo-dark.png' : '/assets/complai-tn-logo.png'} alt="" /><span>COMPLIANCE PULSE</span></button>
-          {alertAssets.length ? alertAssets.map((asset, index) => <button key={asset.id} className={`ct-orbit-alert orbit-alert-${['one', 'two', 'three'][index]}`} onClick={() => onAlert(asset)} aria-label={`Open ${asset.id} finding`}><span className={`ct-orbit-alert-icon ${asset.result === 'AFFECTED_CONFIRMED' ? 'alert-red' : 'alert-blue'}`}>{asset.result === 'AFFECTED_CONFIRMED' ? '!' : '?'}</span><span><b>{asset.id}</b><small>{asset.result === 'AFFECTED_CONFIRMED' ? 'Confirmed' : 'Needs review'}</small></span></button>) : <p className="ct-orbit-empty">No alerts yet</p>}
+          <button className="ct-orbit-center" onClick={() => onNavigate('Overview')} aria-label="Complai TN security overview"><img className="ct-orbit-brand" src={theme === 'dark' ? '/assets/complai-tn-logo-dark.png' : '/assets/complai-tn-logo.png'} alt="" /></button>
+          {alertAssets.map((asset, index) => <button key={asset.id} className={`ct-orbit-alert orbit-alert-${['one', 'two', 'three'][index]}`} onClick={() => onAlert(asset)} aria-label={`Open ${asset.id} finding`}><span className={`ct-orbit-alert-icon ${asset.result === 'AFFECTED_CONFIRMED' ? 'alert-red' : 'alert-blue'}`}>{asset.result === 'AFFECTED_CONFIRMED' ? '!' : '?'}</span><span><b>{asset.id}</b><small>{asset.result === 'AFFECTED_CONFIRMED' ? 'Confirmed' : 'Needs review'}</small></span></button>)}
         </div>
         <div className="ct-orbit-legend"><span><i className="dot-red" />Exposure</span><span><i className="dot-blue" />Inventory</span><span><i className="dot-olive" />Controls</span><span><i className="dot-sand" />Regulations</span></div>
       </section>
       <section className="ct-card ct-attention-card">
-        <div className="ct-card-heading"><div><h2>Needs your attention</h2><p>Prioritized findings</p></div><button className="ct-text-button" onClick={() => onNavigate('Vulnerabilities')}>View all <span>→</span></button></div>
+        <div className="ct-card-heading"><CardTitle title="Needs your attention" info="Prioritized findings" /><button className="ct-text-button" onClick={() => onNavigate('Vulnerabilities')}>View all <span>→</span></button></div>
         {alertAssets.length ? alertAssets.map((asset) => <button key={asset.id} className="ct-attention-row" onClick={() => onAlert(asset)}><span className="ct-attention-icon attention-critical"><Icon name="Vulnerabilities" size={16} /></span><span className="ct-attention-copy"><b>{asset.name || asset.id}</b><small>{asset.product} {asset.version} · {asset.exposure}</small></span><span className={`ct-priority priority-${asset.priority.toLowerCase()}`}>{asset.priority}</span><span className="ct-row-arrow">›</span></button>) : <EmptyState title="No findings to review" description="Findings will appear here after an asset or advisory import." action={() => onNavigate('Sources')} actionLabel="Connect a source" />}
-        <div className="ct-risk-summary"><div><span>Workspace data</span><b>{hasData ? 'Updated' : 'Awaiting import'}</b></div><div className="ct-risk-track"><i style={{ width: `${assets.length ? Math.max(12, ((assets.length - needsReview) / assets.length) * 100) : 0}%` }} /></div><small>{assets.length} assets · {advisories.length} advisories · {controls.length} controls</small></div>
+        <div className="ct-risk-summary"><div><span>Workspace data</span><b>{hasData ? 'Updated' : 'Awaiting import'}</b></div><div className="ct-risk-track"><i style={{ width: `${assets.length ? Math.max(12, ((assets.length - needsReview) / assets.length) * 100) : 0}%` }} /></div></div>
       </section>
     </div>
     <div className="ct-bottom-grid">
-      <section className="ct-card ct-snapshot-card"><div className="ct-card-heading"><div><h2>Vulnerability snapshot</h2><p>Exposure across {assets.length} inventoried assets</p></div><button className="ct-text-button" onClick={() => onNavigate('Vulnerabilities')}>Assessment <span>→</span></button></div><div className="ct-snapshot-stats"><div><b className="red-text">{affected}</b><span>Confirmed</span></div><div><b className="blue-text">{needsReview}</b><span>Indeterminate</span></div><div><b className="olive-text">{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><span>Not affected</span></div></div><div className="ct-progress-line"><i style={{ width: `${assets.length ? ((assets.length - needsReview) / assets.length) * 100 : 0}%` }} /></div><small className="ct-muted">Unknown data requires verification and is not treated as unaffected.</small></section>
-      <section className="ct-card ct-org-snapshot"><div className="ct-card-heading"><div><h2>Organization</h2><p>Organization context and asset scope</p></div><button className="ct-text-button" onClick={() => onNavigate('Departments')}>Manage <span>→</span></button></div><div className="ct-org-profile"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><div><b>{organizationName}</b><small>{departments.length} departments · {assets.length} assets</small></div></div><div className="ct-org-details"><span>Departments</span><b>{departments.length}</b><span>Connected sources</span><b>{connectors.length}</b></div></section>
+      <section className="ct-card ct-snapshot-card"><div className="ct-card-heading"><CardTitle title="Vulnerability snapshot" info={`Exposure across ${assets.length} inventoried assets`} /><button className="ct-text-button" onClick={() => onNavigate('Vulnerabilities')}>Assessment <span>→</span></button></div><div className="ct-snapshot-stats"><div><b className="red-text">{affected}</b><span>Confirmed</span></div><div><b className="blue-text">{needsReview}</b><span>Indeterminate</span></div><div><b className="olive-text">{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><span>Not affected</span></div></div><div className="ct-progress-line"><i style={{ width: `${assets.length ? ((assets.length - needsReview) / assets.length) * 100 : 0}%` }} /></div><InfoTooltip message="Unknown data requires verification and is not treated as unaffected." /></section>
+      <section className="ct-card ct-org-snapshot"><div className="ct-card-heading"><CardTitle title="Organization" info="Organization context and asset scope" /><button className="ct-text-button" onClick={() => onNavigate('Departments')}>Manage <span>→</span></button></div><div className="ct-org-profile"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" /><div><b>{organizationName}</b></div></div><div className="ct-org-details"><span>Departments</span><b>{departments.length}</b><span>Connected sources</span><b>{connectors.length}</b></div></section>
     </div>
   </>
 }
 
-function StatCard({ icon, label, value, sub, tone, onClick }: { icon: string; label: string; value: string; sub: string; tone: string; onClick: () => void }) {
-  return <button className="ct-stat-card" onClick={onClick}><span className={`ct-stat-icon tone-${tone}`}><Icon name={icon} size={18} /></span><span className="ct-stat-label">{label}</span><b className="ct-stat-value">{value}</b><span className="ct-stat-sub">{sub}</span><span className="ct-stat-arrow">↗</span></button>
+function StatCard({ icon, label, value, tone, onClick }: { icon: string; label: string; value: string; tone: string; onClick: () => void }) {
+  return <button className="ct-stat-card" onClick={onClick}><span className={`ct-stat-icon tone-${tone}`}><Icon name={icon} size={18} /></span><span className="ct-stat-label">{label}</span><b className="ct-stat-value">{value}</b><span className="ct-stat-arrow">↗</span></button>
 }
 
 function OrganizationContextPage({ departments, assets, controls, onAddAsset, detector, onViewAsset, lansweeper, setLansweeper, saved, onSaveLansweeper, onImportLansweeper, onImportControl, onViewControl, contextTab, setContextTab, filter, setFilter }: { departments: string[]; assets: AssetFinding[]; controls: WorkspaceRecord[]; onAddAsset: () => void; detector: string; onViewAsset: (asset: AssetFinding) => void; lansweeper: { clientId: string; clientSecret: string; siteId: string; endpoint: string }; setLansweeper: (value: { clientId: string; clientSecret: string; siteId: string; endpoint: string }) => void; saved: boolean; onSaveLansweeper: () => void; onImportLansweeper: () => void; onImportControl: () => void; onViewControl: (record: WorkspaceRecord) => void; contextTab: 'assets' | 'controls'; setContextTab: (tab: 'assets' | 'controls') => void; filter: string; setFilter: (value: string) => void }) {
@@ -736,15 +749,15 @@ function OrganizationContextPage({ departments, assets, controls, onAddAsset, de
       <button role="tab" aria-selected={contextTab === 'controls'} className={contextTab === 'controls' ? 'selected' : ''} onClick={() => { setContextTab('controls'); setFilter('') }}><Icon name="Controls" />Security controls <span>{controls.length}</span></button>
     </div>
     {contextTab === 'assets' ? <>
-      <section className="ct-card ct-context-import"><div className="ct-card-heading"><div><span className="ct-kicker">ASSET INVENTORY</span><h2>Import organization assets</h2><p>Asset department remains an optional inventory attribute.</p></div><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Lansweeper connected' : 'No detector connected'}</span></div>
+      <section className="ct-card ct-context-import"><div className="ct-card-heading"><div><span className="ct-kicker">ASSET INVENTORY</span></div><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Lansweeper connected' : 'No detector connected'}</span></div>
         <div className="ct-detector-actions"><button className="ct-button ct-primary" onClick={onAddAsset}><Plus size={15} />Add assets</button></div>
         {detector === 'Lansweeper' && <div className="ct-lansweeper-setup"><div className="ct-lansweeper-heading"><span><b>Automatic detector</b><small>Connect Lansweeper to discover organization assets.</small></span><button className="ct-text-button" onClick={onAddAsset}>Change method</button></div><div className="ct-lansweeper-fields"><label className="ct-field-label">Client ID<input value={lansweeper.clientId} onChange={(event) => setLansweeper({ ...lansweeper, clientId: event.target.value })} placeholder="Enter client ID" /></label><label className="ct-field-label">Client Secret<input type="password" value={lansweeper.clientSecret} onChange={(event) => setLansweeper({ ...lansweeper, clientSecret: event.target.value })} placeholder="Enter client secret" /></label><label className="ct-field-label">Site ID<input value={lansweeper.siteId} onChange={(event) => setLansweeper({ ...lansweeper, siteId: event.target.value })} placeholder="Enter site ID" /></label><label className="ct-field-label">GraphQL endpoint<input value={lansweeper.endpoint} readOnly /></label></div><div className="ct-detector-actions"><button className="ct-button ct-primary" disabled={!lansweeper.clientId || !lansweeper.clientSecret || !lansweeper.siteId} onClick={onSaveLansweeper}>{saved ? 'Update connection' : 'Connect Lansweeper'}</button>{saved && <button className="ct-button ct-secondary" onClick={onImportLansweeper}><Activity size={14} />Import assets</button>}</div></div>}
       </section>
-      <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>Asset list</h2><p>Import assets to provide vulnerability-assessment context.</p></div><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter assets…" aria-label="Filter assets" /></label></div><AssetTable assets={filteredAssets} onView={onViewAsset} /></section>
-      {departments.length > 0 && <section className="ct-card ct-context-departments"><div className="ct-card-heading"><div><h2>Departments</h2><p>Optional asset attribute values</p></div><span className="ct-soft-badge">{departments.length}</span></div><div className="ct-org-cards">{departments.map((department) => <div key={department} className="ct-department-card"><span className="ct-org-card-copy"><b>{department}</b><small>{assets.filter((asset) => asset.department === department).length} assets</small></span></div>)}</div></section>}
+      <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Asset list" info="Import assets to provide vulnerability-assessment context." /><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter assets…" aria-label="Filter assets" /></label></div><AssetTable assets={filteredAssets} onView={onViewAsset} /></section>
+      {departments.length > 0 && <section className="ct-card ct-context-departments"><div className="ct-card-heading"><CardTitle title="Departments" info="Optional asset attribute values" /><span className="ct-soft-badge">{departments.length}</span></div><div className="ct-org-cards">{departments.map((department) => <div key={department} className="ct-department-card"><span className="ct-org-card-copy"><b>{department}</b><small>{assets.filter((asset) => asset.department === department).length} assets</small></span></div>)}</div></section>}
     </> : <>
-      <section className="ct-card ct-context-import"><div className="ct-card-heading"><div><span className="ct-kicker">CONTROL REGISTER</span><h2>Import security controls</h2><p>Controls are imported manually by entering details or uploading a document.</p></div><button className="ct-button ct-primary" onClick={onImportControl}><Plus size={15} />Add controls</button></div><div className="ct-control-notice"><Icon name="Controls" /><span>Controls are assessed only when both controls and asset inventory are present. No control data means there is no evidence addressing the security control.</span></div></section>
-      <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>Security control list</h2><p>Filter by control, implementation, or applicable product.</p></div><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter controls…" aria-label="Filter controls" /></label></div>
+      <section className="ct-card ct-context-import"><div className="ct-card-heading"><div><span className="ct-kicker">CONTROL REGISTER</span><CardTitle title="Import security controls" info="Controls are imported manually by entering details or uploading a document. They are assessed only when both controls and asset inventory are present." /></div><button className="ct-button ct-primary" onClick={onImportControl}><Plus size={15} />Add controls</button></div></section>
+      <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Security control list" info="Filter by control, implementation, or applicable product." /><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter controls…" aria-label="Filter controls" /></label></div>
         {filteredControls.length ? <div className="ct-control-register">{filteredControls.map((control) => <ControlAssessmentRow key={control.id} control={control} assets={assets} onView={() => onViewControl(control)} />)}</div> : <EmptyState title={assets.length ? 'No controls address the current inventory' : 'Import organization assets first'} description={assets.length ? 'There are no imported security controls to show as addressed.' : 'Control relevance and implementation are assessed only when organization assets are available.'} action={onImportControl} actionLabel="Import security controls" />}
       </section>
     </>}
@@ -756,27 +769,27 @@ function VulnerabilitiesPage({ assets, advisories, search, setSearch, onImport, 
   return <>
     <PageHeading kicker="EXPOSURE MANAGEMENT" title="Vulnerabilities" description="Import advisories separately. Matching runs only after both advisory criteria and organization assets are available." action={<button className="ct-button ct-primary" onClick={onImport}><Plus size={15} />Add advisories</button>} />
     <div className="ct-page-stat-row"><div><span className="mini-red">●</span><b>{assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED').length}</b><small>Confirmed</small></div><div><span className="mini-orange">●</span><b>{assets.filter((asset) => asset.result === 'POTENTIALLY_AFFECTED').length}</b><small>Potential</small></div><div><span className="mini-green">●</span><b>{assets.filter((asset) => asset.result === 'NOT_AFFECTED').length}</b><small>Unaffected</small></div><div><span className="mini-blue">●</span><b>{assets.filter((asset) => asset.result === 'INDETERMINATE').length}</b><small>Indeterminate</small></div></div>
-    <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>{canAssess ? 'Exposure assessment' : 'Organization matches'}</h2><p>{canAssess ? 'Compared using explicit product and version conditions from imported advisories.' : assets.length ? 'Import an advisory to compare affected products and versions against this inventory.' : 'Advisory imports do not create or match assets. Import organization assets to assess exposure.'}</p></div><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assets…" aria-label="Search assets" /></label></div><AssetTable assets={assets} onView={onViewAsset} /></section>
-    <section className="ct-card ct-advisory-card"><div className="ct-card-heading"><div><h2>Advisories</h2><p>Manually entered or uploaded advisories and their structured conditions</p></div><span className="ct-soft-badge">{advisories.length} RECORDS</span></div>{advisories.length ? <div className="ct-record-list">{advisories.map((record) => <RecordRow key={record.id} record={record} icon="Vulnerabilities" onView={onViewRecord} />)}</div> : <EmptyState title="No advisories imported" description="Enter advisory details manually or upload an advisory file." action={onImport} actionLabel="Import advisory" />}</section>
+    <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>{canAssess ? 'Exposure assessment' : 'Organization matches'}</h2><p className={!canAssess && !assets.length ? 'ct-warning-copy' : undefined}>{canAssess ? 'Compared using explicit product and version conditions from imported advisories.' : assets.length ? 'Import an advisory to compare affected products and versions against this inventory.' : 'Advisory imports do not create or match assets. Import organization assets to assess exposure.'}</p></div><label className="ct-search"><Search size={14} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assets…" aria-label="Search assets" /></label></div><AssetTable assets={assets} onView={onViewAsset} /></section>
+    <section className="ct-card ct-advisory-card"><div className="ct-card-heading"><CardTitle title="Advisories" info="Manually entered or uploaded advisories and their structured conditions" /><span className="ct-soft-badge">{advisories.length} RECORDS</span></div>{advisories.length ? <div className="ct-record-list">{advisories.map((record) => <RecordRow key={record.id} record={record} icon="Vulnerabilities" onView={onViewRecord} />)}</div> : <EmptyState title="No advisories imported" description="Enter advisory details manually or upload an advisory file." action={onImport} actionLabel="Import advisory" />}</section>
   </>
 }
 
 function AssetTable({ assets, onView }: { assets: AssetFinding[]; onView?: (asset: AssetFinding) => void }) {
-  return <div className="ct-table-scroll"><table className="ct-data-table"><thead><tr><th>ASSET</th><th>PRODUCT / VERSION</th><th>DEPARTMENT</th><th>EXPOSURE RESULT</th><th>PRIORITY</th>{onView && <th>YAML</th>}</tr></thead><tbody>{assets.map((asset) => <tr key={`${asset.id}-${asset.name}`}><td><b>{asset.name || asset.id}</b><small>{asset.id}</small></td><td><b>{asset.product}</b><small>{asset.version}</small></td><td>{asset.department || 'Unassigned'}<small>{asset.os} · {asset.exposure}</small></td><td><span className={`ct-result-pill ${resultClass(asset.result)}`}><i />{asset.result.replaceAll('_', ' ')}</span></td><td><span className={`ct-priority priority-${asset.priority.toLowerCase()}`}>{asset.priority}</span></td>{onView && <td><button className="ct-button ct-small ct-quiet" onClick={() => onView(asset)}>View YAML</button></td>}</tr>)}</tbody></table>{assets.length === 0 && <p className="ct-empty">No assets yet. Connect Lansweeper, import a CSV, or add an asset.</p>}</div>
+  return <div className="ct-table-scroll"><table className="ct-data-table"><thead><tr><th>ASSET</th><th>PRODUCT / VERSION</th><th>DEPARTMENT</th><th>EXPOSURE RESULT</th><th>PRIORITY</th>{onView && <th>YAML</th>}</tr></thead><tbody>{assets.map((asset) => <tr key={`${asset.id}-${asset.name}`}><td><b>{asset.name || asset.id}</b><small>{asset.id}</small></td><td><b>{asset.product}</b><small>{asset.version}</small></td><td>{asset.department || 'Unassigned'}<small>{asset.os} · {asset.exposure}</small></td><td><span className={`ct-result-pill ${resultClass(asset.result)}`}><i />{asset.result.replaceAll('_', ' ')}</span></td><td><span className={`ct-priority priority-${asset.priority.toLowerCase()}`}>{asset.priority}</span></td>{onView && <td><button className="ct-button ct-small ct-quiet" onClick={() => onView(asset)}>View YAML</button></td>}</tr>)}</tbody></table>{assets.length === 0 && <p className="ct-empty">No assets yet.</p>}</div>
 }
 
 function RegulationsPage({ rules, onImport, onViewRecord }: { rules: WorkspaceRecord[]; onImport: () => void; onViewRecord: (record: WorkspaceRecord) => void }) {
   return <>
     <PageHeading kicker="REGULATORY INTELLIGENCE" title="Regulations" description="Review structured requirements, applicability conditions, and versions." action={<button className="ct-button ct-primary" onClick={onImport}><Plus size={15} />Add regulations</button>} />
-    <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>Structured requirements</h2><p>Applicability is evaluated from explicit conditions.</p></div><span className="ct-soft-badge">YAML · VERSIONED</span></div>{rules.length ? <div className="ct-record-list">{rules.map((record) => <RecordRow key={record.id} record={record} icon="Regulations" onView={onViewRecord} />)}</div> : <EmptyState title="No regulations imported" description="Connect ANCS or a government source, or import a regulation document." action={onImport} actionLabel="Import regulation" />}</section>
+    <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Structured requirements" info="Applicability is evaluated from explicit conditions." /><span className="ct-soft-badge">YAML · VERSIONED</span></div>{rules.length ? <div className="ct-record-list">{rules.map((record) => <RecordRow key={record.id} record={record} icon="Regulations" onView={onViewRecord} />)}</div> : <EmptyState title="No regulations imported" description="Connect ANCS or a government source, or import a regulation document." action={onImport} actionLabel="Import regulation" />}</section>
   </>
 }
 
 function ControlsPage({ assets, controls, onImport, onViewRecord }: { assets: AssetFinding[]; controls: WorkspaceRecord[]; onImport: () => void; onViewRecord: (record: WorkspaceRecord) => void }) {
   return <>
     <PageHeading kicker="ORGANIZATION CONTEXT" title="Security controls" description="Manually import controls by entering their details or uploading documents." action={<button className="ct-button ct-primary" onClick={onImport}><Plus size={15} />Add controls</button>} />
-    <div className="ct-control-banner"><span className="ct-control-shield"><Icon name="Controls" size={24} /></span><span><b>{assets.length && controls.length ? 'Control context is available.' : 'Control matching needs both inputs.'}</b><small>{assets.length && controls.length ? 'Relevance and implementation are displayed against imported assets.' : 'No control-to-asset assessment is shown until both controls and organization assets are imported.'}</small></span><span className="ct-soft-badge">{controls.length} CONTROLS</span></div>
-    {controls.length ? <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>Control register</h2><p>Control relevance and implementation are only evaluated alongside organization assets.</p></div></div><div className="ct-control-register">{controls.map((control) => assets.length ? <ControlAssessmentRow key={control.id} control={control} assets={assets} onView={() => onViewRecord(control)} /> : <RecordRow key={control.id} record={control} icon="Controls" onView={onViewRecord} />)}</div></section> : <section className="ct-card ct-table-card"><div className="ct-card-heading"><div><h2>Control register</h2><p>No imported control data is available.</p></div></div><EmptyState title="No controls yet" description="Add control details manually or upload a control document. There are no automatic control connectors." action={onImport} actionLabel="Add a control" /></section>}
+    {assets.length > 0 && controls.length > 0 && <div className="ct-control-banner"><span className="ct-control-shield"><Icon name="Controls" size={24} /></span><span><b>Control context is available.</b></span><span className="ct-soft-badge">{controls.length} CONTROLS</span></div>}
+    {controls.length ? <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Control register" info="Control relevance and implementation are only evaluated alongside organization assets." /></div><div className="ct-control-register">{controls.map((control) => assets.length ? <ControlAssessmentRow key={control.id} control={control} assets={assets} onView={() => onViewRecord(control)} /> : <RecordRow key={control.id} record={control} icon="Controls" onView={onViewRecord} />)}</div></section> : <section className="ct-card ct-table-card"><div className="ct-card-heading"><CardTitle title="Control register" info="No imported control data is available." /></div><EmptyState title="No controls yet" description="Add control details manually or upload a control document. There are no automatic control connectors." action={onImport} actionLabel="Add a control" /></section>}
   </>
 }
 
@@ -808,7 +821,7 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
   return <>
     <PageHeading kicker="DATA CONNECTIONS" title="Sources" description="Configure source links and scheduled update preferences." action={<button className="ct-button ct-primary" onClick={() => setAddingSource((current) => !current)}><Plus size={15} />Add source</button>} />
     {addingSource && <form className="ct-card ct-source-adder" onSubmit={(event) => { event.preventDefault(); onConnect(newSourceName.trim(), newSourceCategory, newSourceUrl.trim(), newSourceFrequency, newSourceDescription.trim()); setAddingSource(false); setNewSourceName(''); setNewSourceDescription(''); setNewSourceUrl('') }}>
-      <div className="ct-card-heading"><div><h2>Connect a source</h2><p>Add a feed to simulate scheduled record updates.</p></div><button type="button" className="ct-modal-close" onClick={() => setAddingSource(false)} aria-label="Close"><X size={15} /></button></div>
+      <div className="ct-card-heading"><CardTitle title="Connect a source" info="Add a feed to simulate scheduled record updates." /><button type="button" className="ct-modal-close" onClick={() => setAddingSource(false)} aria-label="Close"><X size={15} /></button></div>
       <div className="ct-source-adder-fields">
         <label className="ct-field-label">Source name<input value={newSourceName} onChange={(event) => setNewSourceName(event.target.value)} placeholder="e.g. National CERT feed" required /></label>
         <label className="ct-field-label">Source type<select value={newSourceCategory} onChange={(event) => setNewSourceCategory(event.target.value)}><option>Vulnerability advisories</option><option>Security regulations</option><option>Regulatory publications</option></select></label>
@@ -822,7 +835,7 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
       const saved = connectors.find((connector) => connector.name === source.name)
       const connecting = configuring === source.name
       const logo = source.name === 'ANCS' ? '/assets/ancs.png' : source.name === 'Presidency of the Government' ? '/assets/presidency-coat-of-arms.webp' : source.name === 'NIST NVD' ? '/assets/nist-logo.webp' : ''
-      return <section className="ct-card ct-source-card" key={source.name}>{logo && <div className="ct-record-icon"><img className="ct-source-logo" src={logo} alt="" /></div>}<span className="ct-source-type">{source.category}</span><h2>{source.name}</h2>{source.description && <p>{source.description}</p>}
+      return <section className="ct-card ct-source-card" key={source.name}>{logo && <div className="ct-source-logo-slot"><div className={`ct-record-icon${source.name === 'Presidency of the Government' ? ' ct-presidency-logo' : ''}`}><img className="ct-source-logo" src={logo} alt="" /></div></div>}<div className="ct-source-heading"><div className="ct-card-title-row"><h2>{source.name}</h2>{source.description && <InfoTooltip message={source.description} />}</div><span className="ct-source-type">{source.category}</span></div>
         <div className="ct-source-card-bottom"><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Configured' : 'Not configured'}</span><button className={`ct-button ct-small ${saved ? 'ct-quiet' : 'ct-secondary'}`} onClick={() => { setConfiguring(connecting ? '' : source.name); setSourceUrl(saved?.sourceUrl || ''); setFrequency(saved?.frequency || 'daily') }}>{saved ? 'Edit settings' : 'Configure source'}</button></div>
         {saved && <div className="ct-source-schedule"><b>{saved.frequency || 'daily'} update checks</b><small>{saved.sourceUrl || 'No source URL saved'}</small></div>}
         {connecting && <form className="ct-source-config" onSubmit={(event) => { event.preventDefault(); onConnect(source.name, source.category, sourceUrl.trim(), frequency); setConfiguring('') }}>
@@ -889,7 +902,7 @@ function SettingsPage({ provider, setProvider, providerUrl, setProviderUrl, prov
 }
 
 function EmptyState({ title, description, action, actionLabel }: { title: string; description: string; action?: () => void; actionLabel?: string }) {
-  return <div className="ct-empty-state"><span className="ct-empty-mark"><Activity size={18} /></span><b>{title}</b><p>{description}</p>{action && <button className="ct-button ct-quiet" onClick={action}>{actionLabel}</button>}</div>
+  return <div className="ct-empty-state"><span className="ct-empty-mark"><Activity size={18} /></span><div className="ct-empty-state-heading"><b>{title}</b><InfoTooltip message={description} /></div>{action && <button className="ct-button ct-quiet" onClick={action}>{actionLabel}</button>}</div>
 }
 
 function parseCsv(content: string): string[][] {

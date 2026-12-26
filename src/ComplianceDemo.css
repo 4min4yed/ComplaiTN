@@ -693,6 +693,16 @@
   margin-top: 0;
 }
 
+.ct-page-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ct-page-title-row h1 {
+  margin-bottom: 0;
+}
+
 .ct-page-heading p {
   margin: 0;
   color: #838b95;
@@ -788,13 +798,6 @@
   line-height: 1;
 }
 
-.ct-stat-sub {
-  grid-column: 1 / -1;
-  margin-top: 11px;
-  color: #999fa7;
-  font-size: 9px;
-}
-
 .ct-stat-arrow {
   position: absolute;
   top: 15px;
@@ -849,6 +852,67 @@
   color: #9097a0;
   font-size: 11px;
   line-height: 1.55;
+}
+
+.ct-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ct-info-tooltip {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+.ct-info-trigger {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8c6b52;
+  cursor: help;
+  padding: 0;
+}
+
+.ct-info-trigger:hover,
+.ct-info-trigger:focus-visible {
+  background: #f5f0e8;
+  color: #72533d;
+}
+
+.ct-info-tooltip-content {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: min(280px, calc(100vw - 32px));
+  border: 1px solid #dfd1c2;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 45, 70, .16);
+  color: #48515d;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  opacity: 0;
+  padding: 9px 11px;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity .14s ease, transform .14s ease, visibility .14s ease;
+  visibility: hidden;
+}
+
+.ct-info-tooltip:hover .ct-info-tooltip-content,
+.ct-info-tooltip:focus-within .ct-info-tooltip-content {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
 }
 
 .ct-live-pill,
@@ -1241,10 +1305,7 @@
   background: linear-gradient(90deg, #e9a37e, #c85a32);
 }
 
-.ct-risk-summary > small {
-  color: #9ba1a9;
-  font-size: 8px;
-}
+
 
 .ct-bottom-grid {
   display: grid;
@@ -1600,7 +1661,7 @@
   display: flex;
   min-height: 62px;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   border-right: 1px solid #eff0f2;
   padding: 0 18px;
 }
@@ -1611,32 +1672,32 @@
 
 .ct-page-stat-row b {
   color: #343b45;
-  font-size: 17px;
+  font-size: 21px;
 }
 
 .ct-page-stat-row small {
   color: #878f99;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .mini-red {
   color: #c85a32;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .mini-orange {
   color: #d79a44;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .mini-green {
   color: #4f772d;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .mini-blue {
   color: #8c6b52;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .ct-advisory-card {
@@ -2104,7 +2165,13 @@
 }
 
 .ct-source-card {
+  display: flex;
+  flex-direction: column;
   padding: 17px;
+}
+
+.ct-source-logo-slot {
+  height: 48px;
 }
 
 .ct-source-card .ct-record-icon {
@@ -2113,19 +2180,41 @@
   height: 35px;
   place-items: center;
   overflow: hidden;
+  border: 1px solid #e5e7eb;
   border-radius: 9px;
   background: #fff;
+  padding: 4px;
+}
+
+.ct-source-card .ct-record-icon.ct-presidency-logo {
+  width: 34px;
+  height: 48px;
+}
+
+.ct-source-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 5px;
+}
+
+.ct-source-heading .ct-card-title-row {
+  flex: 1;
+  min-width: 0;
 }
 
 .ct-source-type {
-  float: right;
-  margin-top: 8px;
+  flex: 0 0 auto;
   color: #858d97;
   font-size: 8px;
+  white-space: nowrap;
 }
 
 .ct-source-card h2 {
-  margin: 14px 0 5px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   color: #343b45;
   font-size: 12px;
 }
@@ -2141,7 +2230,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 14px;
+  margin-top: auto;
   border-top: 1px solid #f0f1f3;
   padding-top: 11px;
 }
@@ -3504,18 +3593,20 @@
   text-align: center;
 }
 
-.ct-empty-state b {
+.ct-empty-state-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 7px;
+}
+
+.ct-empty-state-heading b {
   color: #555e69;
   font-size: 10px;
 }
 
-.ct-empty-state p {
-  max-width: 340px;
-  margin: 5px 0 11px;
-  color: #9299a2;
-  font-size: 9px;
-  line-height: 1.55;
+.ct-empty-state > .ct-button {
+  margin-top: 11px;
 }
 
 .ct-empty-mark {
@@ -4780,12 +4871,13 @@
 .ct-app-root[data-theme] .ct-login-story {
   background-color: #12100e;
   background-image:
+    linear-gradient(rgba(18, 16, 14, .16), rgba(18, 16, 14, .16)),
     radial-gradient(ellipse 62% 54% at 43% 54%, rgba(18, 16, 14, .08) 0%, rgba(18, 16, 14, .02) 72%, transparent 100%),
     url("/assets/tunisia-zellige.svg");
   background-position: center, center;
-  background-repeat: no-repeat, repeat;
-  background-size: auto, 136px 136px;
-  background-blend-mode: normal, screen;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: auto, auto, 96px 96px;
+  background-blend-mode: normal, normal, screen;
 }
 
 .ct-login-story::before {
@@ -4999,6 +5091,11 @@
 .ct-dark .ct-empty-mark,
 .ct-dark .ct-orbit-alert-icon {
   background: transparent;
+}
+
+.ct-dark .ct-source-card .ct-record-icon {
+  border-color: #e5e7eb;
+  background: #fff;
 }
 
 .ct-dark .ct-live-pill,
@@ -5358,12 +5455,13 @@
 .ct-app-root[data-theme="light"] .ct-login-story {
   background-color: #f5f0e8;
   background-image:
+    linear-gradient(rgba(245, 240, 232, .16), rgba(245, 240, 232, .16)),
     radial-gradient(ellipse 62% 54% at 43% 54%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .08) 72%, transparent 100%),
     url("/assets/tunisia-zellige-light.svg");
   background-position: center, center;
-  background-repeat: no-repeat, repeat;
-  background-size: auto, 136px 136px;
-  background-blend-mode: normal, normal;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: auto, auto, 96px 96px;
+  background-blend-mode: normal, normal, normal;
 }
 
 .ct-app-root[data-theme="light"] .ct-login-story::before {
@@ -5471,4 +5569,19 @@
   .ct-source-adder-description {
     grid-column: auto;
   }
+}
+
+.ct-dark .ct-info-tooltip-content {
+  border-color: #46505c;
+  background: #20252c;
+  color: #e4e9ef;
+}
+
+.ct-card-heading p.ct-warning-copy {
+  color: #a45b16;
+  font-weight: 600;
+}
+
+.ct-dark .ct-card-heading p.ct-warning-copy {
+  color: #f0b35d;
 }
