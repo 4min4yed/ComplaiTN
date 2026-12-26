@@ -825,7 +825,7 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
       <div className="ct-source-adder-fields">
         <label className="ct-field-label">Source name<input value={newSourceName} onChange={(event) => setNewSourceName(event.target.value)} placeholder="e.g. National CERT feed" required /></label>
         <label className="ct-field-label">Source type<select value={newSourceCategory} onChange={(event) => setNewSourceCategory(event.target.value)}><option>Vulnerability advisories</option><option>Security regulations</option><option>Regulatory publications</option></select></label>
-        <label className="ct-field-label">Source link<input type="url" value={newSourceUrl} onChange={(event) => setNewSourceUrl(event.target.value)} placeholder="https://source.example.tn/feed" required /></label>
+        <label className="ct-field-label">Source link<input type="url" value={newSourceUrl} onChange={(event) => setNewSourceUrl(event.target.value)} placeholder="https://www.ancs.tn/fr/vulnerabilites" required /></label>
         <label className="ct-field-label">Check frequency<select value={newSourceFrequency} onChange={(event) => setNewSourceFrequency(event.target.value)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
         <label className="ct-field-label ct-source-adder-description">Description<input value={newSourceDescription} onChange={(event) => setNewSourceDescription(event.target.value)} placeholder="What records does this source provide?" required /></label>
       </div>
@@ -840,7 +840,7 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
         {saved && <div className="ct-source-schedule"><b>{saved.frequency || 'daily'} update checks</b><small>{saved.sourceUrl || 'No source URL saved'}</small></div>}
         {connecting && <form className="ct-source-config" onSubmit={(event) => { event.preventDefault(); onConnect(source.name, source.category, sourceUrl.trim(), frequency); setConfiguring('') }}>
           {source.category === 'Vulnerability advisories' && <div className="ct-auto-sync-copy"><b>Automatic advisory updates</b><span>Set a source link and check frequency. New or updated records will be simulated from the connected feed.</span></div>}
-          <label className="ct-field-label">Source link<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://source.example.tn/feed" required /></label>
+          <label className="ct-field-label">Source link<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://www.ancs.tn/fr/vulnerabilites" required /></label>
           <label className="ct-field-label">Check frequency<select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
           <p>Saving simulates a successful connection and scheduled update checks.</p>
           <button className="ct-button ct-primary" type="submit">Save and check health</button>
