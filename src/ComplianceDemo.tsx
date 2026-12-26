@@ -534,7 +534,7 @@ export default function ComplianceDemo() {
   if (!signedIn && authenticating) {
     return <div className="ct-app-root ct-auth-loading" data-theme={theme} role="status" aria-live="polite">
       <div className="ct-auth-pattern" aria-hidden="true" />
-      <Brand dark />
+      <Brand dark={theme === 'dark'} />
       <span className="ct-loading-spinner" aria-hidden="true" />
       <b>Establishing secure workspace…</b>
       <small>AYED corporation · Tunisia</small>
@@ -549,7 +549,7 @@ export default function ComplianceDemo() {
           <button className="ct-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
         </div>
         <section className="ct-login-story">
-          <div className="ct-login-brand"><Brand dark /></div>
+          <div className="ct-login-brand"><Brand dark={theme === 'dark'} /></div>
           <div className="ct-story-content">
             <span className="ct-kicker">TUNISIA · DIGITAL TRUST</span>
             <h1>Clarity for a more<br /><em>secure Tunisia.</em></h1>
@@ -575,7 +575,7 @@ export default function ComplianceDemo() {
   return <div className="ct-app-root" data-theme={theme}>
     <div className={`ct-app ${theme === 'dark' ? 'ct-dark' : ''} ${sidebarCollapsed ? 'ct-sidebar-collapsed' : ''}`}>
       <aside className="ct-sidebar">
-        <a className="ct-sidebar-brand" href="#" onClick={(event) => { event.preventDefault(); setPage('Overview') }}><Brand dark={theme === 'dark'} /></a>
+        <a className="ct-sidebar-brand" href="#" onClick={(event) => { event.preventDefault(); setPage('Overview') }}><Brand dark /></a>
         <button className="ct-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed((current) => !current)} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}</button>
         <label className="ct-sidebar-search"><Search size={15} aria-hidden="true" /><input type="search" autoComplete="off" spellCheck={false} aria-label="Search menu" value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} placeholder="Search pages" />{menuSearch && <button type="button" onClick={() => setMenuSearch('')} aria-label="Clear menu search"><X size={13} /></button>}</label>
         {workspacePages.length > 0 && <div className="ct-side-section">WORKSPACE</div>}
@@ -681,8 +681,8 @@ function AddOptionsModal({ kind, onClose, onChoose }: { kind: ImportKind; onClos
   </section></div>
 }
 
-function PageHeading({ kicker, title, description, action }: { kicker: string; title: string; description: string; action?: ReactNode }) {
-  return <div className="ct-page-heading"><div><span className="ct-kicker">{kicker}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>
+function PageHeading({ kicker, title, description, action }: { kicker?: string; title: string; description: string; action?: ReactNode }) {
+  return <div className={`ct-page-heading${kicker ? '' : ' ct-page-heading-no-kicker'}`}><div>{kicker && <span className="ct-kicker">{kicker}</span>}<h1>{title}</h1><p>{description}</p></div>{action}</div>
 }
 
 function Overview({ departments, assets, rules, advisories, controls, connectors, theme, onNavigate, onAlert }: { departments: string[]; assets: AssetFinding[]; rules: WorkspaceRecord[]; advisories: WorkspaceRecord[]; controls: WorkspaceRecord[]; connectors: Connector[]; theme: Theme; onNavigate: (page: Page) => void; onAlert: (asset: AssetFinding) => void }) {
@@ -692,7 +692,7 @@ function Overview({ departments, assets, rules, advisories, controls, connectors
   const alertAssets = assessmentReady ? assets.filter((asset) => asset.result === 'AFFECTED_CONFIRMED' || asset.result === 'INDETERMINATE').slice(0, 3) : []
   const hasData = departments.length + assets.length + rules.length + advisories.length + controls.length > 0
   return <>
-    <PageHeading kicker="AYED CORPORATION WORKSPACE" title="Security overview" description="Your compliance and exposure workspace." action={<span className="ct-organization-chip"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" />{organizationName}</span>} />
+    <PageHeading title="Security overview" description="Your compliance and exposure workspace." action={<span className="ct-organization-chip"><img className="ct-org-logo" src="/assets/ayed-corporation.png" alt="" />{organizationName}</span>} />
     <div className="ct-stat-grid">
       <StatCard icon="Vulnerabilities" label="Confirmed exposure" value={String(affected).padStart(2, '0')} sub="Based on imported advisories" tone="terracotta" onClick={() => onNavigate('Vulnerabilities')} />
       <StatCard icon="Regulations" label="Regulations" value={String(rules.length).padStart(2, '0')} sub="Imported requirements" tone="cobalt" onClick={() => onNavigate('Regulations')} />
@@ -821,8 +821,8 @@ function SourcesPage({ connectors, onConnect }: { connectors: Connector[]; onCon
     <div className="ct-source-grid">{sources.map((source) => {
       const saved = connectors.find((connector) => connector.name === source.name)
       const connecting = configuring === source.name
-      const logo = source.name === 'ANCS' ? '/assets/ancs.png' : source.name === 'Presidency of the Government' ? '/assets/presidency-tunisia.png' : ''
-      return <section className="ct-card ct-source-card" key={source.name}><div className={`ct-record-icon ${source.category === 'Vulnerability advisories' ? 'red-record' : 'blue-record'}`}>{logo ? <img className="ct-source-logo" src={logo} alt="" /> : <Icon name={source.category === 'Vulnerability advisories' ? 'Vulnerabilities' : 'Regulations'} />}</div><span className="ct-source-type">{source.category}</span><h2>{source.name}</h2>{source.description && <p>{source.description}</p>}
+      const logo = source.name === 'ANCS' ? '/assets/ancs.png' : source.name === 'Presidency of the Government' ? '/assets/presidency-coat-of-arms.webp' : source.name === 'NIST NVD' ? '/assets/nist-logo.webp' : ''
+      return <section className="ct-card ct-source-card" key={source.name}>{logo && <div className="ct-record-icon"><img className="ct-source-logo" src={logo} alt="" /></div>}<span className="ct-source-type">{source.category}</span><h2>{source.name}</h2>{source.description && <p>{source.description}</p>}
         <div className="ct-source-card-bottom"><span className={`ct-connection-state ${saved ? 'connected' : ''}`}><i />{saved ? 'Configured' : 'Not configured'}</span><button className={`ct-button ct-small ${saved ? 'ct-quiet' : 'ct-secondary'}`} onClick={() => { setConfiguring(connecting ? '' : source.name); setSourceUrl(saved?.sourceUrl || ''); setFrequency(saved?.frequency || 'daily') }}>{saved ? 'Edit settings' : 'Configure source'}</button></div>
         {saved && <div className="ct-source-schedule"><b>{saved.frequency || 'daily'} update checks</b><small>{saved.sourceUrl || 'No source URL saved'}</small></div>}
         {connecting && <form className="ct-source-config" onSubmit={(event) => { event.preventDefault(); onConnect(source.name, source.category, sourceUrl.trim(), frequency); setConfiguring('') }}>
@@ -852,15 +852,11 @@ function SettingsPage({ provider, setProvider, providerUrl, setProviderUrl, prov
     <div className="ct-settings-grid">
       <section className={`ct-card ct-settings-card ${expandedSetting === 'risk' ? 'is-expanded' : ''}`}>
         <button className="ct-settings-toggle" aria-expanded={expandedSetting === 'risk'} aria-controls="ct-risk-settings" onClick={() => setExpandedSetting(expandedSetting === 'risk' ? null : 'risk')}>
-          <span className="ct-settings-icon"><SlidersHorizontal size={17} /></span><span><b>Risk calculation</b><small>Formula, rating scale, and assessment rules</small></span>{expandedSetting === 'risk' ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+          <span className="ct-settings-icon"><SlidersHorizontal size={17} /></span><span><b>Risk calculation</b></span>{expandedSetting === 'risk' ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
         </button>
         {expandedSetting === 'risk' && <div id="ct-risk-settings" className="ct-settings-fields">
           <label className="ct-field-label">Risk formula<select value={riskFormula} onChange={(event) => setRiskFormula(event.target.value)}><option value="cvss">CVSS Base Score v3.1 (0–10)</option><option value="likelihood-impact">Likelihood × Impact (1–5 each)</option></select></label>
           <label className="ct-field-label">Rate risk out of<select value={riskScale} onChange={(event) => setRiskScale(event.target.value)}>{['5', '10', '20', '100'].map((scale) => <option key={scale} value={scale}>{scale}</option>)}</select></label>
-          <div className="ct-ai-disclaimer">{riskFormula === 'cvss' ? <>CVSS base score / 10 × {riskScale}. The CVSS source score remains on its standard 0–10 scale. See the <a href="https://www.first.org/cvss/v3.1/specification-document" target="_blank" rel="noreferrer">FIRST CVSS v3.1 specification</a>.</> : <>Likelihood (1–5) × impact (1–5) / 25 × {riskScale}. This is a transparent local risk-matrix formula, not a CVSS score. Record both inputs and retain the unscaled product.</>} Scores are scaled linearly; keep the underlying inputs for auditability.</div>
-          <label className="ct-setting-row"><span><b>Require exact product identity match</b><small>Do not use fuzzy product-name matching for exposure results.</small></span><input type="checkbox" defaultChecked /></label>
-          <label className="ct-setting-row"><span><b>Unknown asset data returns INDETERMINATE</b><small>Missing inventory details do not mean unaffected.</small></span><input type="checkbox" defaultChecked /></label>
-          <label className="ct-field-label">Version scheme<select defaultValue="numeric_dot"><option value="numeric_dot">Numeric dot-separated</option><option disabled>Other schemes (unsupported)</option></select></label>
         </div>}
       </section>
       <section className={`ct-card ct-settings-card ${expandedSetting === 'provider' ? 'is-expanded' : ''}`}>
@@ -875,6 +871,18 @@ function SettingsPage({ provider, setProvider, providerUrl, setProviderUrl, prov
           <div className="ct-ai-disclaimer">This demo simulates provider setup and a successful health check.</div>
           <button className="ct-button ct-primary" onClick={onSave} disabled={saving}>{saving ? 'Checking provider…' : saved ? 'Provider settings saved ✓' : 'Save provider settings'}</button>
         </div>}
+      </section>
+      <section className="ct-card ct-settings-card ct-assessment-rules">
+        <div className="ct-settings-heading">
+          <span className="ct-settings-icon"><ShieldCheck size={17} /></span>
+          <span><b>Assessment rules</b><small>Product identity, unknown data, and version scheme</small></span>
+        </div>
+        <div className="ct-settings-fields">
+          <div className="ct-ai-disclaimer">{riskFormula === 'cvss' ? <>CVSS base score / 10 × {riskScale}. The CVSS source score remains on its standard 0–10 scale. See the <a href="https://www.first.org/cvss/v3.1/specification-document" target="_blank" rel="noreferrer">FIRST CVSS v3.1 specification</a>.</> : <>Likelihood (1–5) × impact (1–5) / 25 × {riskScale}. This is a transparent local risk-matrix formula, not a CVSS score. Record both inputs and retain the unscaled product.</>} Scores are scaled linearly; keep the underlying inputs for auditability.</div>
+          <label className="ct-setting-row"><span><b>Require exact product identity match</b><small>Do not use fuzzy product-name matching for exposure results.</small></span><input type="checkbox" defaultChecked /></label>
+          <label className="ct-setting-row"><span><b>Unknown asset data returns INDETERMINATE</b><small>Missing inventory details do not mean unaffected.</small></span><input type="checkbox" defaultChecked /></label>
+          <label className="ct-field-label">Version scheme<select defaultValue="numeric_dot"><option value="numeric_dot">Numeric dot-separated</option><option disabled>Other schemes (unsupported)</option></select></label>
+        </div>
       </section>
     </div>
   </>

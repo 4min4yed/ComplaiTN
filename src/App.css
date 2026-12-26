@@ -183,8 +183,8 @@ p {
 }
 
 .panel-icon-blue {
-  background: #edf4ff;
-  color: #356bc2;
+  background: #f0e7dc;
+  color: #8c6b52;
 }
 
 .action-form,
@@ -321,9 +321,9 @@ summary:focus-visible {
 }
 
 .notice-info {
-  border-color: #d3e2f5;
-  background: #f3f8ff;
-  color: #365676;
+  border-color: #dfd1c2;
+  background: #f5f0e8;
+  color: #8c6b52;
   margin-bottom: 18px;
 }
 
@@ -470,9 +470,9 @@ td code,
 
 .result-card {
   margin-top: 15px;
-  border: 1px solid #d8e6f2;
+  border: 1px solid #dfd1c2;
   border-radius: 9px;
-  background: #f7fbff;
+  background: #f5f0e8;
   padding: 13px;
 }
 
@@ -489,7 +489,7 @@ td code,
 }
 
 .result-card summary {
-  color: #48617e;
+  color: #8c6b52;
   cursor: pointer;
   font-size: 11px;
   font-weight: 650;
@@ -499,7 +499,7 @@ td code,
   max-height: 260px;
   overflow: auto;
   border-radius: 6px;
-  background: #eef4fa;
+  background: #f3ece3;
   color: #344153;
   font-size: 10px;
   padding: 10px;

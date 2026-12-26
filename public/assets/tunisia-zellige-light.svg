@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="136" viewBox="0 0 136 136">
+  <defs>
+    <g id="rosette" stroke-linejoin="miter">
+      <polygon fill="none" stroke-width="1.4" points="26,0 14.1,5.8 18.4,18.4 5.8,14.1 0,26 -5.8,14.1 -18.4,18.4 -14.1,5.8 -26,0 -14.1,-5.8 -18.4,-18.4 -5.8,-14.1 0,-26 5.8,-14.1 18.4,-18.4 14.1,-5.8"/>
+      <polygon fill="#f5f0e8" fill-opacity=".72" stroke="none" points="21.8,0 11.8,4.9 15.4,15.4 4.9,11.8 0,21.8 -4.9,11.8 -15.4,15.4 -11.8,4.9 -21.8,0 -11.8,-4.9 -15.4,-15.4 -4.9,-11.8 0,-21.8 4.9,-11.8 15.4,-15.4 11.8,-4.9"/>
+      <polygon fill="#f5f0e8" stroke="#8c4228" stroke-width="1.2" points="15,0 8.1,3.3 10.6,10.6 3.3,8.1 0,15 -3.3,8.1 -10.6,10.6 -8.1,3.3 -15,0 -8.1,-3.3 -10.6,-10.6 -3.3,-8.1 0,-15 3.3,-8.1 10.6,-10.6 8.1,-3.3"/>
+      <g stroke-width="1.1" fill="none">
+        <line x1="-15" y1="0" x2="15" y2="0"/>
+        <line x1="0" y1="-15" x2="0" y2="15"/>
+        <line x1="-10.6" y1="-10.6" x2="10.6" y2="10.6"/>
+        <line x1="-10.6" y1="10.6" x2="10.6" y2="-10.6"/>
+      </g>
+      <circle r="5.2" fill="#f5f0e8" stroke="none"/>
+      <circle r="3.1" stroke="none"/>
+    </g>
+    <g id="crescent-star" stroke="none" transform="translate(-2 0)">
+      <path d="M21.97 -13.90 A26 26 0 1 0 21.97 13.90 A20.8 20.8 0 1 1 21.97 -13.90Z"/>
+      <polygon points="-3.50,0.00 4.24,-2.51 4.24,-10.65 9.02,-4.07 16.76,-6.58 11.98,0.00 16.76,6.58 9.02,4.07 4.24,10.65 4.24,2.51"/>
+    </g>
+    <pattern id="tunisia-zellige-light" width="136" height="136" patternUnits="userSpaceOnUse">
+      <rect width="136" height="136" fill="#f5f0e8"/>
+      <g stroke="#8c4228" fill="#8c4228" opacity=".78">
+        <path fill="none" stroke-width="1.4" d="M68 7 129 68 68 129 7 68Z"/>
+        <path fill="none" stroke-width="1.4" d="M61 0 0 61M75 0 136 61M0 75 61 136M136 75 75 136"/>
+        <use href="#rosette" x="68" y="68"/>
+        <use href="#crescent-star" x="0" y="0"/>
+        <use href="#crescent-star" x="136" y="0"/>
+        <use href="#crescent-star" x="0" y="136"/>
+        <use href="#crescent-star" x="136" y="136"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="136" height="136" fill="url(#tunisia-zellige-light)"/>
+</svg>
